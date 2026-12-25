@@ -45,18 +45,57 @@ def draw_arena(pg,surface,rect,sport,target,aim,shot=None,clock=0.):
         pg.draw.line(surface,c,p(*a),p(*b),th)
     def poly(points,c):
         pg.draw.polygon(surface,c,[p(*a) for a in points])
-    pg.draw.rect(surface,(74,116,147),(x,y,w,int(h*.36)))
-    for i in range(10):
-        bx=x+i*w//10
-        pg.draw.rect(surface,(37,62,78),(bx,y+h//4-(i%3)*12,w//12,h//7))
+    indoor=kind in ("lane","ring","hoop","target") or sport in ("table tennis","badminton")
+    horizon=int(h*.36)
+    top,bottom=((19,32,51),(65,87,108)) if indoor else ((66,124,171),(160,199,215))
+    for row in range(max(1,horizon)):
+        t=row/max(1,horizon-1)
+        shade=tuple(int(a+(b-a)*t) for a,b in zip(top,bottom))
+        pg.draw.line(surface,shade,(x,y+row),(x+w,y+row))
+    if kind=="lane":
+        # An original bowling hall with light strips and pin-deck panels.
+        pg.draw.rect(surface,(30,41,56),(x,y+int(h*.07),w,int(h*.26)))
+        for j in range(7):
+            bx=x+int((j+.5)*w/7)
+            pg.draw.rect(surface,(101,132,153),(bx-w//22,y+h//13,w//11,max(2,h//35)),border_radius=3)
+            pg.draw.line(surface,(59,77,96),(bx,y+h//9),(bx,y+horizon),1)
+        pg.draw.rect(surface,(21,28,44),(x+w//3,y+h//6,w//3,h//6),border_radius=5)
+    elif indoor:
+        for j in range(3):
+            row_y=y+h//7+j*max(1,h//19)
+            pg.draw.rect(surface,(36+j*7,52+j*7,70+j*7),(x,row_y,w,max(2,h//19)))
+            if w>=180:
+                for k in range(32):
+                    cx=x+(k*31+j*13)%w
+                    pg.draw.circle(surface,((95,135,157),(174,146,104),(111,154,140))[(k+j)%3],(cx,row_y+4),2)
+        for j in range(5):
+            bx=x+int((j+.5)*w/5)
+            pg.draw.rect(surface,(216,229,231),(bx-w//28,y+h//15,w//14,max(2,h//70)),border_radius=2)
+    else:
+        # Layered distant landscape and a brighter horizon on outdoor sports.
+        for j in range(9):
+            bx=x+j*w//8
+            base=y+horizon
+            pg.draw.polygon(surface,(46+j%2*9,96+j%3*6,94),[(bx-w//8,base),(bx,base-h//8-(j%3)*h//20),(bx+w//5,base)])
+        if kind=="green":
+            for j in (1,7):
+                cx=x+j*w//8;cy=y+horizon-h//12
+                pg.draw.rect(surface,(83,69,54),(cx-2,cy,max(2,w//150),h//12))
+                pg.draw.circle(surface,(41,105,70),(cx,cy),max(3,h//15))
     poly([(0,0),(1,0),(1,1),(0,1)],color)
-    for i in range(1,10):
+    for i in range(10):
         d=i/10
-        line((0,d),(1,d),tuple(max(0,v-12) for v in color),1)
+        shade=tuple(max(0,min(255,v+(8 if i%2==0 else -5))) for v in color)
+        poly([(0,d),(1,d),(1,(i+1)/10),(0,(i+1)/10)],shade)
+    line((0,0),(0,1),tuple(max(0,v-35) for v in color),3)
+    line((1,0),(1,1),tuple(max(0,v-35) for v in color),3)
     if kind=="lane":
         for i in range(1,10):
             line((i/10,0),(i/10,1),(125,83,53),1)
         line((.08,0),(.08,1));line((.92,0),(.92,1))
+        for a in (.25,.375,.5,.625,.75):
+            poly([(a-.012,.16),(a+.012,.16),(a,.20)],(112,76,48))
+        line((.08,.05),(.92,.05),(238,205,150),2)
         for i,(a,depth) in enumerate(PINS):
                 px,py=p(a,depth)
                 if shot and shot.fraction>.8 and i in knocked_pins(shot.aim,shot.power):
