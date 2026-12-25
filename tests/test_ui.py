@@ -33,3 +33,16 @@ class UITests(unittest.TestCase):
 
     def test_navigation(self):
         self.run_events([[],[self.click(210,110)],[self.click(350,110)],[self.click(45,110)]])
+
+    def test_full_keyboard_match(self):
+        # Advance the animation clock deterministically so every shot lands.
+        ticks=type("FastClock",(),{"tick":lambda self,fps:100})()
+        events=[[],[self.click(45,550)]]
+        for _ in range(5):
+            events.extend([[self.key(pg.K_SPACE)]]+[[] for _ in range(14)])
+        batches=iter(events)
+        with patch("argus_play.app.load_settings",return_value=DEFAULTS.copy()),patch("argus_play.app.read_history",return_value=[]),patch("argus_play.app.save_match") as saved,patch("pygame.event.get",side_effect=lambda:next(batches,[])),patch("pygame.time.Clock",return_value=ticks):
+            main(max_frames=len(events)+1)
+        saved.assert_called_once()
+        self.assertEqual(saved.call_args.args[0],"bowling")
+        self.assertEqual(len(saved.call_args.args[1]),1)
