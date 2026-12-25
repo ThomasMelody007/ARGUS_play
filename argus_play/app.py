@@ -309,4 +309,10 @@ def main(max_frames=None):
         pg.quit()
 
 if __name__=="__main__":
-    main()
+    import os,sys
+    if "--smoke-test" in sys.argv:
+        os.environ["SDL_VIDEODRIVER"]="dummy"
+        os.environ["SDL_AUDIODRIVER"]="dummy"
+        main(max_frames=5)
+    else:
+        main()
