@@ -33,3 +33,21 @@ class MotionTests(unittest.TestCase):
         f=PoseFilter()
         values=[f.update(.005*(-1)**i,0,.25,1+i/30)[0] for i in range(80)]
         self.assertLess(max(abs(v) for v in values[10:]),.003)
+
+    def test_swing_at_camera_frame_rates(self):
+        for fps in (10,15,30,60):
+            with self.subTest(fps=fps):
+                m=Motion()
+                fired=[]
+                for i in range(int(fps*1.6)):
+                    t=i/fps
+                    y=.52 if t<.65 else max(-.55,.52-(t-.65)*3.5)
+                    val=m.update(0,y,10+t,"lane")[1]
+                    if val is not None:fired.append(val)
+                self.assertEqual(len(fired),1)
+
+    def test_landmark_teleport_cannot_trigger_shot(self):
+        m=Motion()
+        feed(m,[(.7,0)]*8,"court")
+        self.assertIsNone(m.update(-100,0,1.4,"court")[1])
+        self.assertIsNone(m.update(0,0,1.45,"court")[1])
