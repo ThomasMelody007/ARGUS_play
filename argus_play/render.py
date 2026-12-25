@@ -1,6 +1,7 @@
 """Original perspective sports arenas, drawn using pygame primitives."""
 from argus_play.arena import SPORTS
 import math
+from argus_play.ballistics import PINS,knocked_pins
 
 def draw_arena(pg,surface,rect,sport,target,aim,shot=None,clock=0.):
     x,y,w,h=rect
@@ -28,10 +29,11 @@ def draw_arena(pg,surface,rect,sport,target,aim,shot=None,clock=0.):
         for i in range(1,10):
             line((i/10,0),(i/10,1),(125,83,53),1)
         line((.08,0),(.08,1));line((.92,0),(.92,1))
-        for row in range(4):
-            for j in range(row+1):
-                a=.5+(j-row/2)*.10
-                px,py=p(a,.86+.035*row)
+        for i,(a,depth) in enumerate(PINS):
+                px,py=p(a,depth)
+                if shot and shot.fraction>.8 and i in knocked_pins(shot.aim,shot.power):
+                    pg.draw.ellipse(surface,(235,230,216),(px-10,py-4,20,7))
+                    continue
                 pg.draw.ellipse(surface,(60,65,71),(px-7,py-3,14,6))
                 pg.draw.rect(surface,(243,239,219),(px-4,py-19,8,18),border_radius=4)
                 pg.draw.line(surface,(204,58,64),(px-4,py-12),(px+4,py-12),2)

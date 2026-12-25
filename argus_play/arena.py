@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from math import sin, pi, hypot
 from random import Random
+from argus_play.ballistics import knocked_pins,projectile_height
 
 def clamp(x, lo=0., hi=1.):
     return max(lo, min(hi, x))
@@ -55,7 +56,7 @@ class Shot:
         kind = SPORTS[self.sport].kind
         x = .5 + (self.aim - .5) * t
         depth = t
-        height = 0. if kind in ("lane", "ring") else sin(pi*t)*(.12 + .25*self.power)
+        height = 0. if kind in ("lane", "ring") else projectile_height(t,self.power)
         return x, depth, height
 
     @property
@@ -64,7 +65,7 @@ class Shot:
         if spec.kind == "lane":
             if abs(self.aim - .5) > .43:
                 return 0
-            return round(10 * clamp(1 - abs(self.aim-.5)*2.1) * clamp(self.power/.8))
+            return len(knocked_pins(self.aim,self.power))
         error = hypot((self.aim-self.target)*2.4, (self.power-spec.target_power)*1.6)
         accuracy = clamp(1-error)
         return round(spec.points * accuracy * clamp(self.timing))
