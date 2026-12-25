@@ -68,3 +68,14 @@ class ActionAITests(unittest.TestCase):
         data=sample()
         data[10]=(data[10][0],(float("nan"),0,0,0))
         self.assertIsNone(make_template(data))
+    def test_idle_padding_is_trimmed(self):
+        t=make_template([(i*.05,features(pose(max(0,min(1,(i-10)/20))))) for i in range(41)])
+        self.assertIsNotNone(t)
+        self.assertLess(t.duration,1.4)
+    def test_tempo_variation(self):
+        t=make_template(sample())
+        r=Recognizer();hits=[]
+        for i in range(31):
+            result=r.update("golf",pose(i/30),i*.035,[t]*3)
+            if result is not None:hits.append(result)
+        self.assertEqual(len(hits),1)

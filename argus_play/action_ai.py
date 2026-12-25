@@ -9,7 +9,7 @@ from math import sqrt,isfinite
 import json
 from pathlib import Path
 from argus_play.history import history_path
-from argus_play.arena import clamp
+from argus_play.arena import clamp, SPORTS
 
 POINTS=16
 DIM=4
@@ -58,10 +58,23 @@ class Template:
     duration: float
     points: tuple
 
+def trim_idle(samples):
+    """Trim quiet lead-in and follow-through, retaining short context."""
+    if len(samples)<8:return samples
+    first,last=samples[0][1],samples[-1][1]
+    active=[i for i,(_,p) in enumerate(samples) if distance(p,first)>.065]
+    end_active=[i for i,(_,p) in enumerate(samples) if distance(p,last)>.065]
+    if not active or not end_active:return samples
+    start=max(0,active[0]-2)
+    end=min(len(samples),end_active[-1]+3)
+    trimmed=samples[start:end]
+    return trimmed if len(trimmed)>=6 and trimmed[-1][0]-trimmed[0][0]>=.35 else samples
+
 def make_template(samples):
     if len(samples)<8 or samples[-1][0]-samples[0][0]<.6:return None
     if any(not isfinite(t) or len(p)!=DIM or not all(isfinite(v) for v in p) for t,p in samples):return None
     if any(not 0<b[0]-a[0]<=.30 for a,b in zip(samples,samples[1:])):return None
+    samples=trim_idle(samples)
     points=resample(samples)
     if not points or excursion(points)<.24:return None
     return Template(samples[-1][0]-samples[0][0],points)
@@ -83,7 +96,7 @@ class GestureLibrary:
                     try:
                         t=float(item["duration"])
                         p=tuple(tuple(float(v) for v in row) for row in item["points"])
-                        if .6<=t<=3.0 and len(p)==POINTS and all(len(row)==DIM and all(isfinite(v) and abs(v)<=4 for v in row) for row in p):
+                        if .35<=t<=3.0 and len(p)==POINTS and all(len(row)==DIM and all(isfinite(v) and abs(v)<=4 for v in row) for row in p):
                             valid.append(Template(t,p))
                     except (ValueError,TypeError,KeyError):continue
                 if valid:self.data[key]=valid
@@ -121,6 +134,7 @@ class Recognizer:
     def update(self,key,pose,stamp,templates):
         if key!=self.key:
             self.reset();self.key=key
+        if not isfinite(stamp):self.reset();return None
         if stamp<=self.last:return None
         if stamp-self.last>.3:self.reset()
         self.last=stamp
@@ -131,24 +145,28 @@ class Recognizer:
         while self.history and stamp-self.history[0][0]>3.5:self.history.popleft()
         if len(templates)<MIN_EXAMPLES or stamp-self.fired<1.3 or stamp-self.checked<.09:return None
         self.checked=stamp
-        best=float("inf");best_points=None;best_duration=0.
+        best=float("inf");best_points=None;best_duration=0.;best_template=None
         for template in templates:
-            for factor in (.8,1.,1.2):
+            for factor in (.65,.85,1.,1.2,1.4):
                 duration=template.duration*factor
                 window=[v for v in self.history if stamp-v[0]<=duration+.04]
                 if len(window)<6 or window[-1][0]-window[0][0]<duration*.85:continue
                 points=resample(window)
                 if not points:continue
-                if distance(points[-1],template.points[-1])>.30:continue
+                if distance(points[-1],template.points[-1])>.36 or distance(points[0],template.points[0])>.40:continue
                 motion=excursion(points);ref=excursion(template.points)
                 if motion<max(.22,ref*.55) or motion>ref*1.8:continue
                 score=dtw(points,template.points)
                 if score<best:
-                    best=score;best_points=points;best_duration=duration
+                    best=score;best_points=points;best_duration=duration;best_template=template
         self.confidence=clamp(1-best/.5) if isfinite(best) else 0.
         if best_points is None or best>.16:return None
         # Power from observed travel over time, aim from ending hand/foot position.
-        power=clamp(excursion(best_points)*.85/max(.5,best_duration),.12,1.)
+        sport=key.split("|")[0]
+        ideal=SPORTS[sport].target_power if sport in SPORTS else .72
+        observed=excursion(best_points)/max(.25,best_duration)
+        reference=excursion(best_template.points)/max(.25,best_template.duration)
+        power=clamp(ideal*(observed/max(.1,reference)),.12,1.)
         self.fired=stamp
         self.reset()
         self.confidence=clamp(1-best/.5)
