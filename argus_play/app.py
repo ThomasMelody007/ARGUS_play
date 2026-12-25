@@ -1,5 +1,6 @@
 """Original ARGUS Play sports arcade."""
 import time
+from argus_play.gestures import Gesture
 from argus_play.rules import Match, bowl_score, golf_score, tennis_score
 from argus_play.history import save_match, read_history
 
@@ -16,6 +17,7 @@ def main():
     game, players, match, camera = 'bowling', 1, None, None
     message, aim, power, origin, pose = 'Camera off', .5, .5, None, None
     buttons = []
+    gesture = Gesture()
     running = True
 
     def text(value, x, y, color=white, big=False):
@@ -30,6 +32,7 @@ def main():
     def start():
         nonlocal match, origin
         match, origin = Match(players=players, game=game), None
+        gesture.reset()
 
     def toggle_camera():
         nonlocal camera, message
@@ -79,13 +82,14 @@ def main():
                 pose = poses[0] if poses else None
                 if pose and match and not match.finished:
                     aim = max(0, min(1, pose.wrist_x))
-                    raised = pose.y - pose.wrist_y
-                    if raised > .12:
-                        origin = max(origin or 0, raised)
-                        power = min(1, origin * 2.3)
-                    elif origin and pose.wrist_y > pose.y + .09:
+                    fired = gesture.update(pose.y, pose.wrist_y, time.monotonic())
+                    if gesture.peak:
+                        power = min(1, gesture.peak * 2.3)
+                    if fired is not None:
+                        power = fired
                         shoot()
-                        origin = None
+                elif not pose:
+                    gesture.reset()
             except Exception as exc:
                 camera.close()
                 camera, pose, message = None, None, f'Camera disconnected: {exc}'
