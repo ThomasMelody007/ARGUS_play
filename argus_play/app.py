@@ -302,6 +302,12 @@ def main(max_frames=None):
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
                     say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
+                if camera and camera.last_frame is not None:
+                    frame=camera.last_frame
+                    rgb=frame[:,:,::-1].copy()
+                    preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
+                    window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,245))
+                    say("Tracking "+str(len(visible))+"/"+str(slots),1000,369,16,MUTED)
                 say(status[:85],30,715,16,MUTED)
             pg.display.flip()
     finally:
