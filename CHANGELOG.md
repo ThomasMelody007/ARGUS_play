@@ -9,3 +9,8 @@
 5. Windows launch/build scripts, tests and CI workflow.
 
 Known limits: only one person can be tracked at once; webcam and executable need verification on Windows hardware.
+
+### Follow-up changes
+
+- Local match history stores only the sport and player scores; the menu shows the latest result.
+- Expanded tests for full matches and corrupt local history.
