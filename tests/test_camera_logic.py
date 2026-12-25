@@ -38,3 +38,11 @@ class CameraLogicTests(unittest.TestCase):
         self.assertEqual(first.process.call_args.args[0].shape,(20,20,3))
         second.process.return_value=SimpleNamespace(pose_landmarks=None)
         self.assertEqual([p.slot for p in t.read()],[0])
+
+    def test_select_alternate_limb(self):
+        from argus_play.tracking import PlayerPose,select_hand
+        left=PlayerPose(.4,.4,.3,.6,left=True)
+        right=PlayerPose(.4,.4,.6,.6,left=False,alternate=left)
+        self.assertIs(select_hand(right,True),left)
+        self.assertIs(select_hand(right,False),right)
+        self.assertIsNone(select_hand(left,False))
