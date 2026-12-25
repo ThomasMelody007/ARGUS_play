@@ -57,7 +57,7 @@ class CameraTracker:
                 continue
             lm=result.pose_landmarks.landmark
             side=11 if self.left else 12
-            shoulder=lm[side+12 if self.foot else side]
+            shoulder=lm[(25 if self.left else 26) if self.foot else side]
             wrist=lm[27 if self.left else 28] if self.foot else lm[15 if self.left else 16]
             if min(shoulder.visibility,wrist.visibility)<.5:
                 continue
