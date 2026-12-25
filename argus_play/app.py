@@ -3,6 +3,8 @@ import time
 from argus_play.arena import SPORTS, clamp, timing_quality
 from argus_play.session import Session
 from argus_play.motion import Motion
+from argus_play.camera_worker import CameraWorker
+from argus_play.calibration import Calibration
 from argus_play.render import draw_arena
 from argus_play.settings import load_settings,save_settings
 from argus_play.history import save_match,read_history
@@ -34,7 +36,8 @@ def main(max_frames=None):
     fonts={n:pg.font.SysFont("segoeui",n,bold=n>=30) for n in (16,20,24,32,48)}
     game="bowling";mode="solo";match=None;camera=None
     status="Camera off. Use keyboard or click Shoot."
-    motions=[Motion(),Motion()];aim=[.5,.5];power=[.7,.7]
+    motions=[Motion(sensitivity={"low":.75,"normal":1.,"high":1.3}[settings["sensitivity"]]) for _ in range(2)];aim=[.5,.5];power=[.7,.7]
+    packet=None;last_seq=0;calibration=None;retiring=None
     camera_enabled=False
     cup=None
     visible=set()
@@ -59,21 +62,26 @@ def main(max_frames=None):
         except OSError: status="Settings could not be saved"
         if key=="fullscreen":
             window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if value else 0))
-        if camera and key in ("camera","left"):
+        if key=="sensitivity":
+            for m in motions: m.sensitivity={"low":.75,"normal":1.,"high":1.3}[value];m.reset()
+        if camera and key in ("camera","left","camera_quality"):
             restart_camera()
 
     def restart_camera():
-        nonlocal camera,camera_enabled,status,visible
+        nonlocal camera,camera_enabled,status,visible,packet,last_seq,calibration,retiring
         if camera:
-            camera.close()
+            if not camera.close(): retiring=camera
             camera=None
+        packet=None;last_seq=0;calibration=None
         visible=set()
-        for m in motions: m.reset()
+        for m in motions: m.reset();m.neutral=0.
         if not camera_enabled: return
         try:
-            from argus_play.tracking import CameraTracker
-            camera=CameraTracker(settings["camera"],mode=="split",settings["left"],game=="football")
-            status="Camera on | stay in your assigned zone"
+            if retiring and not retiring.close():
+                raise RuntimeError("Previous camera is still closing. Try again shortly.")
+            retiring=None
+            camera=CameraWorker(settings["camera"],mode=="split",settings["left"],game=="football",settings["camera_quality"])
+            status="Starting camera; wait for tracking"
         except Exception as exc:
             status=f"Camera unavailable: {exc}"
             camera_enabled=False
@@ -129,13 +137,11 @@ def main(max_frames=None):
                 if settings["sound"]: effects.play("shot")
 
     def calibrate():
-        nonlocal status
+        nonlocal status,calibration
         if camera:
-            poses=camera.read()
-            for pose in poses:
-                motions[pose.slot].neutral=pose.wrist_x-pose.x
-                motions[pose.slot].reset()
-            status="Calibration saved for this session" if poses else "No visible player to calibrate"
+            calibration=Calibration(range(2 if mode=="split" else 1),time.monotonic())
+            for m in motions:m.reset()
+            status="Hold a comfortable neutral pose for one second"
         else: status="Enable camera first"
 
     def edit_name(index):
@@ -167,7 +173,9 @@ def main(max_frames=None):
                         for m in motions: m.reset()
                     elif event.key==pg.K_F11: set_setting("fullscreen",not settings["fullscreen"])
                     elif event.key==pg.K_c: toggle_camera()
-                    elif event.key==pg.K_p and match: paused=not paused
+                    elif event.key==pg.K_p and match:
+                        paused=not paused
+                        for m in motions:m.reset()
                     elif event.key==pg.K_SPACE: shoot(0)
                     elif event.key==pg.K_RETURN and mode=="split": shoot(1)
                     elif event.key==pg.K_k: calibrate()
@@ -177,28 +185,47 @@ def main(max_frames=None):
                             action();break
             if not running: break
             if camera:
-                try:
-                    poses=camera.read()
-                    visible={p.slot for p in poses}
-                    for slot in range(2):
-                        if slot not in visible: motions[slot].reset()
-                    if match and not paused and not match.finished:
-                        for p in poses:
-                            slot=p.slot
-                            player=slot if mode=="split" else match.turn
-                            if player in match.shots or (mode=="cpu" and player==1):
-                                motions[slot].reset();continue
-                            a,fired=motions[slot].update(p.wrist_x-p.x,p.wrist_y-p.y,time.monotonic(),SPORTS[game].kind,p.scale)
-                            aim[slot]=a
-                            if fired is not None:
-                                power[slot]=fired
-                                shoot(slot)
-                except Exception as exc:
+                packet=camera.snapshot()
+                now=time.monotonic()
+                if packet and packet.error:
+                    status=f"Camera stopped: {packet.error}"
                     camera.close();camera=None;camera_enabled=False;visible=set()
-                    status=f"Camera stopped: {exc}"
+                    calibration=None;packet=None
+                    for m in motions:m.reset()
+                elif packet and now-packet.timestamp<=.45:
+                    if packet.sequence!=last_seq:
+                        last_seq=packet.sequence
+                        visible={p.slot for p in packet.poses}
+                        for slot in range(2):
+                            if slot not in visible:motions[slot].lost(packet.timestamp)
+                        if calibration:
+                            result=calibration.feed(packet.poses,now)
+                            if result is not None:
+                                for slot,neutral in result.items():
+                                    motions[slot].neutral=neutral
+                                    motions[slot].reset()
+                                status="Calibration complete" if result else "Calibration failed: stay still and visible, then retry"
+                                calibration=None
+                        elif match and not paused and not match.finished:
+                            for p in packet.poses:
+                                slot=p.slot
+                                player=slot if mode=="split" else match.turn
+                                if player in match.shots or (mode=="cpu" and player==1):
+                                    motions[slot].reset();continue
+                                a,fired=motions[slot].update(*p.relative,packet.timestamp,SPORTS[game].kind,p.scale)
+                                aim[slot]=a
+                                if fired is not None:
+                                    power[slot]=fired
+                                    shoot(slot)
+                else:
+                    visible=set()
+                    for m in motions:m.lost(now)
+                if calibration and now-calibration.started>2.:
+                    status="Calibration timed out: check camera visibility"
+                    calibration=None
             if match and not paused and not match.finished:
                 keys=pg.key.get_pressed()
-                if not camera:
+                if not camera or not visible:
                     for i,controls in enumerate(((pg.K_LEFT,pg.K_RIGHT,pg.K_DOWN,pg.K_UP),(pg.K_a,pg.K_d,pg.K_s,pg.K_w))):
                         l,r,d,u=controls
                         aim[i]=clamp(aim[i]+(int(keys[r])-int(keys[l]))*dt*.65)
@@ -244,6 +271,11 @@ def main(max_frames=None):
                         button(label,(30,215+i*68,320,54),lambda k=key,v=value:set_setting(k,v))
                     button("Camera on/off",(420,215,200,54),toggle_camera)
                     button("Calibrate",(420,283,200,54),calibrate)
+                    button("Camera: "+settings["camera_quality"],(420,351,235,54),lambda:set_setting("camera_quality","fast" if settings["camera_quality"]=="balanced" else "balanced"))
+                    button("Sensitivity: "+settings["sensitivity"],(420,419,235,54),lambda:set_setting("sensitivity",{"low":"normal","normal":"high","high":"low"}[settings["sensitivity"]]))
+                    if camera and packet:
+                        say(f"{packet.fps:.0f} FPS | {len(visible)} tracked",750,530,20,MUTED)
+                        say(f"Frame age: {max(0,(time.monotonic()-packet.timestamp)*1000):.0f} ms",750,560,16,MUTED)
                 elif page=="players":
                     say("Local player names",30,150,32)
                     for i,name in enumerate(settings["names"]):
@@ -266,8 +298,8 @@ def main(max_frames=None):
                         if isinstance(item,dict):
                             say(str(item.get("game","")).title()+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
                     if not recent:say("Complete a match to see results.",30,220,20,MUTED)
-                if camera and camera.last_frame is not None:
-                    frame=camera.last_frame
+                if camera and packet and packet.frame is not None:
+                    frame=packet.frame
                     rgb=frame[:,:,::-1].copy()
                     preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
                     if page=="settings":
@@ -304,16 +336,17 @@ def main(max_frames=None):
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
                     say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
-                if camera and camera.last_frame is not None:
-                    frame=camera.last_frame
+                if camera and packet and packet.frame is not None:
+                    frame=packet.frame
                     rgb=frame[:,:,::-1].copy()
                     preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
                     window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,245))
-                    say("Tracking "+str(len(visible))+"/"+str(slots),1000,369,16,MUTED)
+                    say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,369,16,MUTED)
                 say(status[:85],30,715,16,MUTED)
             pg.display.flip()
     finally:
         if camera: camera.close()
+        if retiring: retiring.close()
         pg.quit()
 
 if __name__=="__main__":
