@@ -133,6 +133,12 @@ def main(max_frames=None):
         cup=Cup()
         start()
 
+    def start_challenge():
+        nonlocal cup,mode
+        cup=None;mode="challenge"
+        if camera:restart_camera()
+        start()
+
     def next_cup():
         nonlocal cup,match
         if cup.finished:
@@ -161,8 +167,8 @@ def main(max_frames=None):
         else: status="Enable camera first"
 
     def select_training_player(value):
-        nonlocal training_player,demo
-        training_player=value
+        nonlocal training_player,demo,probe_hit
+        probe_hit=-100.;training_player=value
         demo=None;probe.reset();probe_ai.reset()
 
     def start_demo():
@@ -191,8 +197,8 @@ def main(max_frames=None):
         editing=index;draft=settings["names"][index]
 
     def show_page(name):
-        nonlocal page,demo
-        page=name
+        nonlocal page,demo,probe_hit
+        probe_hit=-100.;page=name
         probe.reset();probe_ai.reset()
         if name!="motion":demo=None
 
@@ -331,7 +337,8 @@ def main(max_frames=None):
                 recorded=True
                 if cup: cup.award(match.scores,match.rounds)
                 if settings["sound"]: effects.play("win")
-                try: save_match(game,match.scores);recent=read_history()
+                try:
+                    save_match(game,match.scores,mode="challenge" if mode=="challenge" else None);recent=read_history()
                 except OSError: status="Could not save scores"
             window.fill(BG)
             say("ARGUS PLAY",30,20,32)
@@ -356,6 +363,7 @@ def main(max_frames=None):
                     button("Toggle camera",(270,530,205,60),toggle_camera)
                     button("Calibrate",(490,530,155,60),calibrate)
                     button("Sports Cup",(665,530,190,60),start_cup)
+                    button("Challenge",(865,530,130,60),start_challenge,mode=="challenge")
                     say(SPORTS[game].gesture,30,610,20,MUTED)
                     if mode=="split": say("Stand in separate camera halves; keyboard: arrows/Space and WASD/Enter.",30,646,16,MUTED)
                 elif page=="settings":
@@ -390,7 +398,7 @@ def main(max_frames=None):
                         say(label,30,565,32)
                     else:
                         learned=settings["action_ai"] and count>=MIN_EXAMPLES
-                        live_label="Gesture recognised! Power "+str(round(probe_power*100))+"%" if time.monotonic()-probe_hit<1.5 else ("Learned match: "+str(round(probe_ai.confidence*100))+"%" if learned else probe.phase)
+                        live_label="Gesture recognised! Power "+str(round(probe_power*100))+"%" if time.monotonic()-probe_hit<1.5 else ("Learned match: "+str(round(probe_ai.confidence*100))+"%" if learned else (probe.phase if settings["smart_motion"] else "Smart preview (classic gameplay enabled)"))
                         say(live_label if camera else "Enable camera to test gestures here.",30,565,24,WHITE)
                         if camera:
                             progress=probe_ai.confidence if learned else probe.progress
@@ -415,10 +423,13 @@ def main(max_frames=None):
                     say("Achievements",630,535,24)
                     for i,a in enumerate(summary["achievements"]):
                         say(a,630,570+i*28,20,MUTED)
-                    for i,item in enumerate(reversed(recent[-12:])):
+                    for i,item in enumerate(reversed(recent[-8:])):
                         if isinstance(item,dict):
-                            say(str(item.get("game","")).title()+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
+                            say(str(item.get("game","")).title()+(" Challenge" if item.get("mode")=="challenge" else "")+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
                     if not recent:say("Complete a match to see results.",30,220,20,MUTED)
+                    say("Challenge records",30,520,24)
+                    for i,(sport,score) in enumerate(sorted(summary["challenge_best"].items())):
+                        say(f"{sport.title()} · {score}",30+(i%2)*290,555+(i//2)*28,16,MUTED)
                 if camera and preview_small is not None:
                     if page in ("settings","motion"):
                         window.blit(preview_large,(750,215))
@@ -432,7 +443,13 @@ def main(max_frames=None):
                 say(status[:100],30,713,16,MUTED)
             else:
                 say(SPORTS[game].name,30,93,48)
-                say("Paused" if paused else ("Match complete" if match.finished else MODES[mode]),30,151,20,MUTED)
+                say("Paused" if paused else ("Match complete" if match.finished else ("45-second challenge" if mode=="challenge" else MODES[mode])),30,151,20,MUTED)
+                if mode=="challenge":
+                    say(f"{match.time_left:04.1f}s  |  Best streak {match.best_streaks[0]}",700,142,24,WHITE)
+                    pg.draw.rect(window,PANEL,(700,177,460,6),border_radius=3)
+                    pg.draw.rect(window,ACCENT,(700,177,int(460*match.time_left/match.challenge_duration),6),border_radius=3)
+                elif not match.finished and mode!="split":
+                    say(f"Up next: {name_for(settings['names'],match.turn,mode)}",700,151,20,WHITE)
                 if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,151,20,MUTED)
                 for i,score in enumerate(match.scores):
                     name=name_for(settings["names"],i,mode)[:12]
@@ -455,7 +472,15 @@ def main(max_frames=None):
                     pg.draw.rect(window,PANEL,(rect[0],625,220,10),border_radius=4)
                     pg.draw.rect(window,ACCENT,(rect[0],625,int(220*power[i]),10),border_radius=4)
                     if SPORTS[game].kind in ("court","ring"):
-                        say(f"Timing {timing_quality(game,match.clock)*100:.0f}%",rect[0]+240,590,16,MUTED)
+                        quality=timing_quality(game,match.clock)
+                        say(f"Timing {quality*100:.0f}%",rect[0]+240,590,16,MUTED)
+                        pg.draw.rect(window,PANEL,(rect[0]+240,625,160,10),border_radius=5)
+                        pg.draw.rect(window,(88,178,117),(rect[0]+304,625,32,10),border_radius=3)
+                        marker=rect[0]+240+int((match.clock%2.4)/2.4*158)
+                        pg.draw.line(window,WHITE,(marker,621),(marker,639),3)
+                    if player in match.last_shots and not match.finished:
+                        pts,bonus,_,_,_=match.last_shots[player]
+                        say(f"Last +{pts+bonus}  |  Streak {match.streaks[player]}",rect[0],642,16,MUTED)
                     if not match.finished:button("Shoot",(rect[0]+rect[2]-120,623,110,48),lambda n=i:shoot(n),True)
                 if match.finished:
                     result=f"Score: {match.scores[0]}" if len(match.scores)==1 else ("Draw" if len(match.winner)>1 else f"{name_for(settings['names'],match.winner[0],mode)} wins")

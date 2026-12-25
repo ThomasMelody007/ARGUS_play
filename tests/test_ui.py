@@ -120,3 +120,6 @@ class UITests(unittest.TestCase):
         with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.GestureLibrary",return_value=library),patch("argus_play.app.time.monotonic",side_effect=lambda:now),patch("argus_play.app.Session.launch",return_value=True) as launch:
             self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)]]+[[]]*40)
         launch.assert_called_once()
+
+    def test_challenge_menu_launch(self):
+        self.run_events([[],[self.click(890,550)],[self.key(pg.K_SPACE)],[],[self.key(pg.K_ESCAPE)]])
