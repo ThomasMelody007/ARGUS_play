@@ -1,6 +1,7 @@
 """Original ARGUS Play sports arcade."""
 import time
 from argus_play.rules import Match, bowl_score, golf_score, tennis_score
+from argus_play.history import save_match, read_history
 
 
 def main():
@@ -49,6 +50,11 @@ def main():
             score = {'bowling': bowl_score, 'golf': golf_score, 'tennis': tennis_score}[game](aim, power)
             player = match.turn + 1
             match.award(score)
+            if match.finished:
+                try:
+                    save_match(game, match.scores)
+                except OSError:
+                    pass  # Gameplay continues if local storage is unavailable.
             message = f'Player {player} scored {score}'
 
     while running:
@@ -94,6 +100,9 @@ def main():
         if match is None:
             text('Move. Aim. Play.', 50, 105, big=True)
             text('Select sport', 50, 220)
+            recent = read_history()[-1:]
+            if recent:
+                text(f'Last match: {recent[0]["game"].title()} {recent[0]["scores"]}', 50, 180, muted)
             for i, name in enumerate(('bowling', 'golf', 'tennis')):
                 def select_game(n=name):
                     nonlocal game
