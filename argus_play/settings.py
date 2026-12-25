@@ -4,7 +4,7 @@ from argus_play.profiles import player_names,PALETTES
 from pathlib import Path
 from argus_play.history import history_path
 
-DEFAULTS={"fullscreen":False,"names":["Player 1","Player 2","Player 3","Player 4"],"theme":0,"sound":True,"left":False,"camera":0,"camera_quality":"balanced","action_ai":True,"sensitivity":"normal","rounds":5,"difficulty":"normal"}
+DEFAULTS={"fullscreen":False,"names":["Player 1","Player 2","Player 3","Player 4"],"theme":0,"sound":True,"left":False,"camera":0,"camera_quality":"balanced","action_ai":True,"smart_motion":True,"sensitivity":"normal","rounds":5,"difficulty":"normal"}
 
 def load_settings(path=None):
     path=Path(path or history_path().with_name("settings.json"))

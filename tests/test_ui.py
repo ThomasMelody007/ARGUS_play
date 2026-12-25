@@ -91,3 +91,32 @@ class UITests(unittest.TestCase):
                     self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
                 model.assert_called_once()
                 self.assertEqual(launch.call_count,int(result is not None))
+
+    def test_untrained_smart_motion_routes_to_game(self):
+        import time
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        camera=Mock()
+        camera.snapshot.return_value=CameraPacket(1,time.monotonic(),(PlayerPose(.4,.4,.45,.6),))
+        library=Mock();library.examples.return_value=[]
+        with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.GestureLibrary",return_value=library),patch("argus_play.app.Motion.update",return_value=(.5,.9)),patch("argus_play.app.SportAction.update",return_value=None) as smart,patch("argus_play.app.Session.launch") as launch:
+            self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
+        smart.assert_called_once()
+        launch.assert_not_called()
+
+    def test_real_smart_classifier_launches_from_synthetic_camera(self):
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        camera=Mock();library=Mock();library.examples.return_value=[]
+        i=0;now=100.
+        def snapshot():
+            nonlocal i,now
+            i+=1;now=100+i/30
+            y=.15 if i<=14 else .15-min(.30,(i-14)*.018)
+            return CameraPacket(i,now,(PlayerPose(.5,.5,.5,.5+y,scale=.25),),fps=30)
+        camera.snapshot.side_effect=snapshot
+        with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.GestureLibrary",return_value=library),patch("argus_play.app.time.monotonic",side_effect=lambda:now),patch("argus_play.app.Session.launch",return_value=True) as launch:
+            self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)]]+[[]]*40)
+        launch.assert_called_once()
