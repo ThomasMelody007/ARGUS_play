@@ -1,0 +1,28 @@
+"""Validated local preferences."""
+import json
+from pathlib import Path
+from argus_play.history import history_path
+
+DEFAULTS={"fullscreen":False,"left":False,"camera":0,"rounds":5,"difficulty":"normal"}
+
+def load_settings(path=None):
+    path=Path(path or history_path().with_name("settings.json"))
+    try:
+        raw=json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw,dict): return DEFAULTS.copy()
+    except (ValueError,OSError):
+        return DEFAULTS.copy()
+    out=DEFAULTS.copy()
+    for key,default in DEFAULTS.items():
+        val=raw.get(key,default)
+        if type(val) is type(default):
+            out[key]=val
+    if out["camera"] not in range(5): out["camera"]=0
+    if out["rounds"] not in (3,5,10): out["rounds"]=5
+    if out["difficulty"] not in ("easy","normal","hard"): out["difficulty"]="normal"
+    return out
+
+def save_settings(settings,path=None):
+    path=Path(path or history_path().with_name("settings.json"))
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(settings,indent=2),encoding="utf-8")
