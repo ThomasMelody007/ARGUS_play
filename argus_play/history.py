@@ -18,10 +18,14 @@ def read_history(path=None):
         return []
 
 
-def save_match(game, scores, path=None):
+def save_match(game, scores, path=None, *, mode=None):
     target = Path(path) if path else history_path()
     records = read_history(target)
-    records.append({'game': game, 'scores': list(scores)})
+    entry={'game': game, 'scores': list(scores)}
+    if mode:entry['mode']=mode
+    records.append(entry)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(records[-100:], indent=2), encoding='utf-8')
+    temp=target.with_suffix('.tmp')
+    temp.write_text(json.dumps(records[-100:], indent=2), encoding='utf-8')
+    temp.replace(target)
     return target

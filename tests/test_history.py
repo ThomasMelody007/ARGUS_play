@@ -18,3 +18,9 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(read_history(path), [])
             save_match('golf', [30], path)
             self.assertEqual(len(read_history(path)), 1)
+    def test_challenge_mode_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"history.json"
+            save_match("golf",[200],path,mode="challenge")
+            self.assertEqual(read_history(path)[0]["mode"],"challenge")
+            self.assertFalse(path.with_suffix(".tmp").exists())

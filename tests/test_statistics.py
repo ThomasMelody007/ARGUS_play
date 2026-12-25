@@ -6,3 +6,7 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(s["matches"],2)
         self.assertEqual(s["best"],{"golf":45})
         self.assertEqual(s["achievements"],["First match"])
+    def test_challenge_records_separate(self):
+        s=summarize([{"game":"golf","scores":[50]},{"game":"golf","scores":[500],"mode":"challenge"}])
+        self.assertEqual(s["best"],{"golf":50})
+        self.assertEqual(s["challenge_best"],{"golf":500})
