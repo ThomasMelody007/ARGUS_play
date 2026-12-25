@@ -14,20 +14,30 @@ class Session:
     turn: int = 0
     clock: float = 0.
     last_result: str = ""
+    elapsed: float = 0.
+    challenge_duration: float = 45.
+    streaks: list = field(init=False)
+    best_streaks: list = field(init=False)
+    last_shots: dict = field(default_factory=dict,init=False)
     difficulty: str = "normal"
 
     def __post_init__(self):
-        if self.sport not in SPORTS or self.mode not in ("solo","cpu","duo","party","split","practice"):
+        if self.sport not in SPORTS or self.mode not in ("solo","cpu","duo","party","split","practice","challenge"):
             raise ValueError("Unknown game or mode")
         if self.rounds < 1:
             raise ValueError("Invalid rounds")
-        count = {"solo":1,"practice":1,"cpu":2,"duo":2,"party":4,"split":2}[self.mode]
+        count = {"solo":1,"practice":1,"cpu":2,"duo":2,"party":4,"split":2,"challenge":1}[self.mode]
         self.scores=[0]*count
         self.attempts=[0]*count
+        self.streaks=[0]*count;self.best_streaks=[0]*count
 
     @property
     def finished(self):
+        if self.mode=="challenge":return self.time_left<=0 and not self.shots
         return self.mode != "practice" and min(self.attempts) >= self.rounds
+
+    @property
+    def time_left(self):return max(0.,self.challenge_duration-self.elapsed)
 
     @property
     def winner(self):
@@ -44,7 +54,8 @@ class Session:
             return False
         if self.mode != "split" and player != self.turn:
             return False
-        if self.mode != "practice" and self.attempts[player]>=self.rounds:
+        if self.mode=="challenge" and self.time_left<=0:return False
+        if self.mode not in ("practice","challenge") and self.attempts[player]>=self.rounds:
             return False
         self.shots[player]=Shot(self.sport,aim,power,self.target(player),
                                 timing_quality(self.sport,self.clock) if timing is None else timing)
@@ -52,12 +63,19 @@ class Session:
 
     def update(self, dt):
         self.clock += max(0,dt)
+        if not self.finished:self.elapsed+=max(0,dt)
         for player, shot in list(self.shots.items()):
             shot.step(dt)
             if shot.done:
-                self.scores[player]+=shot.points
+                points=shot.points
+                good=points>=SPORTS[self.sport].points*.75
+                self.streaks[player]=self.streaks[player]+1 if good else 0
+                self.best_streaks[player]=max(self.streaks[player],self.best_streaks[player])
+                bonus=min(3,max(0,self.streaks[player]-1))*points//4 if self.mode=="challenge" else 0
+                self.scores[player]+=points+bonus
                 self.attempts[player]+=1
-                self.last_result=f"Player {player+1}: +{shot.points}"
+                self.last_shots[player]=(points,bonus,shot.aim,shot.power,shot.timing)
+                self.last_result=f"Player {player+1}: +{points}"+(f" +{bonus} streak bonus" if bonus else "")
                 del self.shots[player]
                 if self.mode!="split":
                     self.turn=(self.turn+1)%len(self.scores)
