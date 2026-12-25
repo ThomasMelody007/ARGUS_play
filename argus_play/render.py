@@ -1,6 +1,34 @@
 """Original perspective sports arenas, drawn using pygame primitives."""
 from argus_play.arena import SPORTS
 import math
+
+BALL_COLORS={"bowling":(43,112,185),"golf":(245,246,239),"tennis":(214,239,72),"table tennis":(247,239,223),"basketball":(231,130,51),"football":(246,247,239),"badminton":(244,239,216),"archery":(234,185,102),"darts":(225,78,102),"boxing":(219,64,82)}
+
+def draw_equipment(pg,surface,sport,px,py,r):
+    color=BALL_COLORS[sport]
+    if sport in ("archery","darts"):
+        pg.draw.line(surface,color,(px-r*2,py+r),(px+r*2,py-r),max(2,r//3))
+        pg.draw.polygon(surface,(242,245,244),[(px+r*2,py-r),(px+r,py-r),(px+r*2,py)])
+        pg.draw.polygon(surface,(220,73,78),[(px-r*2,py+r),(px-r*2,py),(px-r,py+r)])
+        return
+    if sport=="badminton":
+        pg.draw.polygon(surface,(231,239,243),[(px-r,py-r),(px+r,py-r),(px+r//2,py+r//2),(px-r//2,py+r//2)])
+        pg.draw.circle(surface,(241,225,178),(px,py+r//2),max(2,r//2));return
+    pg.draw.circle(surface,color,(px,py),r)
+    if sport=="bowling":
+        for dx,dy in [(-.3,-.3),(.15,-.4),(0,.1)]:pg.draw.circle(surface,(15,36,67),(px+int(dx*r),py+int(dy*r)),max(1,r//6))
+    elif sport=="basketball":
+        pg.draw.line(surface,(91,48,34),(px-r,py),(px+r,py),max(1,r//7));pg.draw.line(surface,(91,48,34),(px,py-r),(px,py+r),max(1,r//7))
+        pg.draw.arc(surface,(91,48,34),(px-r//2,py-r,r,r*2),0,math.pi*2,max(1,r//8))
+    elif sport=="football":
+        pg.draw.polygon(surface,(42,48,55),[(px+int(r*.5*math.cos(i*math.tau/5)),py+int(r*.5*math.sin(i*math.tau/5))) for i in range(5)])
+    elif sport=="tennis":
+        pg.draw.arc(surface,(245,248,219),(px-r,py-r,r*2,r*2),.3,2.6,max(1,r//7))
+    elif sport=="golf":
+        for dx,dy in [(-.3,-.3),(.3,-.3),(0,.3)]:pg.draw.circle(surface,(193,203,208),(px+int(dx*r),py+int(dy*r)),max(1,r//8))
+    elif sport=="boxing":
+        pg.draw.rect(surface,(159,40,58),(px-r//2,py+r//2,r,r),border_radius=3)
+    pg.draw.circle(surface,(255,255,255),(px-r//3,py-r//3),max(1,r//5))
 from argus_play.ballistics import PINS,knocked_pins
 
 def draw_arena(pg,surface,rect,sport,target,aim,shot=None,clock=0.):
@@ -85,11 +113,21 @@ def draw_arena(pg,surface,rect,sport,target,aim,shot=None,clock=0.):
         else:
             for radius,c in [(48,(226,230,218)),(38,(41,49,57)),(28,(59,139,183)),(18,(230,71,78)),(8,(242,211,85))]:
                 pg.draw.circle(surface,c,(px,py),radius)
+    if not shot and w>=180:
+        for d in (.12,.24,.36,.48,.60):
+            ax=.5+(aim-.5)*d
+            pg.draw.circle(surface,(238,232,181),p(ax,d),max(1,int(4*(1-d))))
+    if shot and w>=180:
+        for k in range(9,0,-1):
+            f=shot.fraction-k*.035
+            if f<0:continue
+            tx,ty,tz=shot.position_at(f)
+            cx,cy=p(tx,ty,tz)
+            pg.draw.circle(surface,tuple((c+75)//2 for c in BALL_COLORS[sport]),(cx,cy-4),max(1,5-k//2))
     a,b,z=shot.position if shot else (aim,0,0)
     px,py=p(a,b,z)
     sx,sy=p(a,b)
     rad=max(4,int(13*(1-.68*b)))
     pg.draw.ellipse(surface,(29,48,52),(sx-rad,sy-rad//3,rad*2,rad//2+2))
-    pg.draw.circle(surface,(246,220,112) if kind=="court" else (232,240,248),(px,py-rad),rad)
-    pg.draw.circle(surface,(255,255,255),(px-rad//3,py-rad-rad//3),max(2,rad//4))
+    draw_equipment(pg,surface,sport,px,py-rad,rad)
     surface.set_clip(old)

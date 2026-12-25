@@ -52,11 +52,14 @@ class Shot:
 
     @property
     def position(self):
-        t = self.fraction
+        return self.position_at(self.fraction)
+
+    def position_at(self, fraction):
+        t=clamp(fraction)
         kind = SPORTS[self.sport].kind
         x = .5 + (self.aim - .5) * t
         depth = t
-        height = 0. if kind in ("lane", "ring") else projectile_height(t,self.power)
+        height = 0. if kind in ("lane", "ring") else projectile_height(t,self.power)*{"golf":1.6,"basketball":1.85,"football":.65,"tennis":.85,"table tennis":.55,"badminton":1.65,"archery":.35,"darts":.25}.get(self.sport,1.)
         return x, depth, height
 
     @property
