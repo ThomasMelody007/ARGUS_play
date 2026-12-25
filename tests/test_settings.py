@@ -13,3 +13,10 @@ class SettingsTests(unittest.TestCase):
             self.assertFalse(s["left"])
             save_settings(s,p)
             self.assertEqual(load_settings(p),s)
+
+    def test_player_handedness(self):
+        from argus_play.settings import DEFAULTS,player_left
+        settings=DEFAULTS.copy();settings["hands"]=["left","right","default","default"];settings["left"]=True
+        self.assertTrue(player_left(settings,0))
+        self.assertFalse(player_left(settings,1))
+        self.assertTrue(player_left(settings,2))

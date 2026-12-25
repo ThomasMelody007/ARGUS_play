@@ -9,7 +9,8 @@ from argus_play.camera_worker import CameraWorker
 from argus_play.calibration import Calibration
 from argus_play.action_ai import GestureLibrary,Recognizer,Demonstration,profile_key,MIN_EXAMPLES
 from argus_play.render import draw_arena
-from argus_play.settings import load_settings,save_settings
+from argus_play.settings import load_settings,save_settings,player_left
+from argus_play.tracking import select_hand
 from argus_play.history import save_match,read_history
 from argus_play.effects import Effects
 from argus_play.tournament import Cup
@@ -47,7 +48,7 @@ def main(max_frames=None):
     preview_sequence=-1;preview=None;preview_small=None;preview_large=None
     camera_enabled=False
     cup=None
-    visible=set()
+    visible=set();active_poses=()
     paused=False;page="games";buttons=[];frames=0;recorded=False
     editing=None;draft=""
     recent=read_history()
@@ -77,14 +78,14 @@ def main(max_frames=None):
             restart_camera()
 
     def restart_camera():
-        nonlocal camera,camera_enabled,status,visible,packet,last_seq,calibration,retiring,preview_sequence,preview,preview_small,preview_large,demo
+        nonlocal camera,camera_enabled,status,visible,packet,last_seq,calibration,retiring,preview_sequence,preview,preview_small,preview_large,demo,active_poses
         if camera:
             if not camera.close(): retiring=camera
             camera=None
         packet=None;last_seq=0;calibration=None;demo=None
         for model in (*recognizers,*smart,probe,probe_ai):model.reset()
         preview_sequence=-1;preview=preview_small=preview_large=None
-        visible=set()
+        visible=set();active_poses=()
         for m in motions: m.reset();m.neutral=0.
         if not camera_enabled: return
         try:
@@ -166,6 +167,21 @@ def main(max_frames=None):
             status="Hold a comfortable neutral pose for one second"
         else: status="Enable camera first"
 
+    def hand_for(player):
+        return player_left(settings,player)
+
+    def player_for(slot):
+        if mode=="split":return slot
+        if match:return match.turn
+        return training_player if page=="motion" else 0
+
+    def cycle_hand(player):
+        hands=settings["hands"][:]
+        hands[player]={"default":"left","left":"right","right":"default"}[hands[player]]
+        set_setting("hands",hands)
+        for model in (*recognizers,*smart,probe,probe_ai):model.reset()
+        for motion in motions:motion.reset();motion.neutral=0.
+
     def select_training_player(value):
         nonlocal training_player,demo,probe_hit
         probe_hit=-100.;training_player=value
@@ -180,7 +196,7 @@ def main(max_frames=None):
             status="Select Player 1 or 2 in simultaneous mode"
             return
         calibration=None
-        demo_key=profile_key(game,settings["left"],training_player)
+        demo_key=profile_key(game,hand_for(training_player),training_player)
         demo=Demonstration(time.monotonic(),training_player if mode=="split" else 0)
         status="Get ready: perform one complete gesture when recording starts"
 
@@ -188,7 +204,7 @@ def main(max_frames=None):
         nonlocal status,demo
         demo=None
         try:
-            library.clear(profile_key(game,settings["left"],training_player))
+            library.clear(profile_key(game,hand_for(training_player),training_player))
             status="Learned examples cleared for this player and sport"
         except OSError:status="Could not update saved gesture examples"
 
@@ -241,6 +257,7 @@ def main(max_frames=None):
                 now=time.monotonic()
                 if packet and packet.error:
                     status=f"Camera stopped: {packet.error}"
+                    active_poses=()
                     camera.close();camera=None;camera_enabled=False;visible=set()
                     calibration=None;packet=None;demo=None
                     for m in motions:m.reset()
@@ -248,7 +265,8 @@ def main(max_frames=None):
                 elif packet and now-packet.timestamp<=.45:
                     if packet.sequence!=last_seq:
                         last_seq=packet.sequence
-                        visible={p.slot for p in packet.poses}
+                        active_poses=tuple(q for p in packet.poses if (q:=select_hand(p,hand_for(player_for(p.slot)))) is not None)
+                        visible={p.slot for p in active_poses}
                         if status.startswith("Starting camera"):
                             status="Camera ready | K to calibrate"
                         if packet.frame is not None and packet.sequence!=preview_sequence:
@@ -263,7 +281,7 @@ def main(max_frames=None):
                                 motions[slot].lost(packet.timestamp)
                                 recognizers[slot].reset();smart[slot].reset()
                         if calibration:
-                            result=calibration.feed(packet.poses,now)
+                            result=calibration.feed(active_poses,now)
                             if result is not None:
                                 for slot,neutral in result.items():
                                     motions[slot].neutral=neutral
@@ -271,7 +289,7 @@ def main(max_frames=None):
                                 status="Calibration complete" if result else "Calibration failed: stay still and visible, then retry"
                                 calibration=None
                         elif demo:
-                            done,template=demo.feed(packet.poses,packet.timestamp)
+                            done,template=demo.feed(active_poses,packet.timestamp)
                             if done:
                                 if template is not None:
                                     try:
@@ -282,10 +300,10 @@ def main(max_frames=None):
                                 else:status="Example rejected: keep the limb visible and perform a complete movement"
                                 demo=None
                         elif page=="motion" and match is None:
-                            p=next((p for p in packet.poses if p.slot==(training_player if mode=="split" else 0)),None)
+                            p=next((p for p in active_poses if p.slot==(training_player if mode=="split" else 0)),None)
                             if p is None:probe.reset();probe_ai.reset()
                             else:
-                                key=profile_key(game,settings["left"],training_player)
+                                key=profile_key(game,hand_for(training_player),training_player)
                                 examples=library.examples(key)
                                 if settings["action_ai"] and len(examples)>=MIN_EXAMPLES:
                                     result=probe_ai.update(key,p,packet.timestamp,examples)
@@ -293,14 +311,14 @@ def main(max_frames=None):
                                     result=probe.update(game,p,packet.timestamp,sensitivity=motions[0].sensitivity)
                                 if result is not None:probe_hit=now;probe_power=result
                         elif match and not paused and not match.finished:
-                            for p in packet.poses:
+                            for p in active_poses:
                                 slot=p.slot
                                 player=slot if mode=="split" else match.turn
                                 if player in match.shots or (mode=="cpu" and player==1):
                                     motions[slot].reset();recognizers[slot].reset();smart[slot].reset();continue
                                 a,fired=motions[slot].update(*p.relative,packet.timestamp,SPORTS[game].kind,p.scale)
                                 if smart[slot].start is None:aim[slot]=a
-                                key=profile_key(game,settings["left"],player)
+                                key=profile_key(game,hand_for(player),player)
                                 examples=library.examples(key)
                                 if settings["action_ai"] and len(examples)>=MIN_EXAMPLES:
                                     fired=recognizers[slot].update(key,p,packet.timestamp,examples)
@@ -314,7 +332,7 @@ def main(max_frames=None):
                                     power[slot]=fired
                                     shoot(slot)
                 else:
-                    visible=set()
+                    visible=set();active_poses=()
                     for m in motions:m.lost(now)
                     for model in (*recognizers,*smart,probe,probe_ai):model.reset()
                 if demo and now-demo.started>demo.countdown+demo.duration+1:
@@ -330,8 +348,11 @@ def main(max_frames=None):
                         l,r,d,u=controls
                         aim[i]=clamp(aim[i]+(int(keys[r])-int(keys[l]))*dt*.65)
                         power[i]=clamp(power[i]+(int(keys[u])-int(keys[d]))*dt*.65,.05,1)
-                before=match.attempts[:]
+                before=match.attempts[:];old_turn=match.turn
                 match.update(dt)
+                if old_turn!=match.turn:
+                    motions[0].reset();motions[0].neutral=0.
+                    smart[0].reset();recognizers[0].reset()
                 if before!=match.attempts and settings["sound"]: effects.play("score")
             if match and match.finished and not recorded:
                 recorded=True
@@ -381,10 +402,10 @@ def main(max_frames=None):
                 elif page=="motion":
                     say("Motion AI",30,150,32)
                     say(f"Selected sport: {SPORTS[game].name}",30,195,24)
-                    say("Choose another sport under Sports.",30,230,16,MUTED)
+                    say("Hand: "+("Left" if hand_for(training_player) else "Right")+" · Change in Players.",30,230,16,MUTED)
                     for i in range(4):
                         button(settings["names"][i],(30+i*170,270,160,46),lambda n=i:select_training_player(n),training_player==i)
-                    count=len(library.examples(profile_key(game,settings["left"],training_player)))
+                    count=len(library.examples(profile_key(game,hand_for(training_player),training_player)))
                     say(f"Learned examples: {count} / {MIN_EXAMPLES} required",30,335,24)
                     say("Record three complete gestures, including the starting and finishing poses.",30,374,20,MUTED)
                     button("Record gesture",(30,420,205,55),start_demo,True)
@@ -409,7 +430,8 @@ def main(max_frames=None):
                     say("Local player names",30,150,32)
                     for i,name in enumerate(settings["names"]):
                         button(name,(30,215+i*72,340,54),lambda n=i:edit_name(n))
-                    button("Change accent",(420,215,220,54),lambda:set_setting("theme",(settings["theme"]+1)%len(PALETTES)))
+                        button("Hand: "+settings["hands"][i].title(),(420,215+i*72,225,54),lambda n=i:cycle_hand(n))
+                    button("Change accent",(700,215,220,54),lambda:set_setting("theme",(settings["theme"]+1)%len(PALETTES)))
                     if editing is not None:
                         say("Type a name, Enter to save, Esc to cancel",30,535,20,MUTED)
                         say(draft+"|",30,575,32)
@@ -435,7 +457,7 @@ def main(max_frames=None):
                         window.blit(preview_large,(750,215))
                         if packet:
                             for slot in range(2 if mode=="split" else 1):
-                                p=next((p for p in packet.poses if p.slot==slot),None)
+                                p=next((p for p in active_poses if p.slot==slot),None)
                                 q=tracking_status(p,packet.fps,time.monotonic()-packet.timestamp,game=="football")
                                 say(f"P{slot+1}: {q.label}",750,585+slot*24,16,q.color)
                     elif page=="games":
@@ -461,10 +483,10 @@ def main(max_frames=None):
                     draw_arena(pg,window,rect,game,match.target(player),aim[i],match.shots.get(player),match.clock)
                     if slots==2:say(f"Player {i+1}",rect[0]+12,rect[1]+12,20)
                     if camera:
-                        learned=settings["action_ai"] and len(library.examples(profile_key(game,settings["left"],player)))>=MIN_EXAMPLES
+                        learned=settings["action_ai"] and len(library.examples(profile_key(game,hand_for(player),player)))>=MIN_EXAMPLES
                         label="Learned AI" if learned else ("Smart motion" if settings["smart_motion"] else "Classic controls")
                         say(label,rect[0]+12,rect[1]+42,16,WHITE)
-                        pose=next((p for p in packet.poses if p.slot==i),None) if packet else None
+                        pose=next((p for p in active_poses if p.slot==i),None) if packet else None
                         quality=tracking_status(pose,packet.fps if packet else 0,time.monotonic()-packet.timestamp if packet else 1,game=="football")
                         phase="Shot in flight" if player in match.shots else ("Match gesture" if learned else smart[i].phase if settings["smart_motion"] else "Ready")
                         say(phase if quality.good else quality.label,rect[0]+12,rect[1]+62,16,quality.color)
