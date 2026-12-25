@@ -225,7 +225,9 @@ def main(max_frames=None):
                         col,row=i%5,i//5
                         bx=30+col*230;by=205+row*102
                         button(spec.name,(bx,by,215,90),lambda n=name:select_game(n),game==name)
-                        pg.draw.rect(window,spec.palette,(bx+12,by+68,191,5),border_radius=2)
+                        pg.draw.rect(window,spec.palette,(bx+12,by+77,191,4),border_radius=2)
+                        if fonts[20].size(spec.name)[0]<115:
+                            draw_arena(pg,window,(bx+132,by+10,70,60),name,.5,.5)
                     say("Game mode",30,418,24)
                     for i,(key,label) in enumerate(MODES.items()):
                         button(label,(30+i*190,456,180,48),lambda n=key:select_mode(n),mode==key)
