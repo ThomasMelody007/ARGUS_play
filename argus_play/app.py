@@ -356,7 +356,15 @@ def main(max_frames=None):
 
 if __name__=="__main__":
     import os,sys
-    if "--smoke-test" in sys.argv:
+    if "--pose-smoke-test" in sys.argv:
+        import cv2
+        import mediapipe as mp
+        import numpy as np
+        frame=np.zeros((480,640,3),dtype=np.uint8)
+        with mp.solutions.pose.Pose(model_complexity=1) as model:
+            result=model.process(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
+            assert result is not None
+    elif "--smoke-test" in sys.argv:
         os.environ["SDL_VIDEODRIVER"]="dummy"
         os.environ["SDL_AUDIODRIVER"]="dummy"
         main(max_frames=5)
