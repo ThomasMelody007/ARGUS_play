@@ -15,3 +15,26 @@ class CameraLogicTests(unittest.TestCase):
         t.close()
         m.close.assert_called_once()
         t.cap.release.assert_called_once()
+
+    def test_split_zones_keep_independent_slots(self):
+        import numpy as np
+        from types import SimpleNamespace
+        t=CameraTracker.__new__(CameraTracker)
+        t.cap=Mock()
+        frame=np.zeros((20,40,3),dtype=np.uint8)
+        t.cap.read.return_value=(True,frame)
+        t.cv2=Mock()
+        t.cv2.flip.side_effect=lambda a,b:a.copy()
+        t.cv2.cvtColor.side_effect=lambda a,b:a.copy()
+        landmarks=[SimpleNamespace(x=.4,y=.4,visibility=1.) for _ in range(33)]
+        landmarks[16]=SimpleNamespace(x=.6,y=.5,visibility=1.)
+        first,second=Mock(),Mock()
+        first.process.return_value=SimpleNamespace(pose_landmarks=SimpleNamespace(landmark=landmarks))
+        second.process.return_value=SimpleNamespace(pose_landmarks=SimpleNamespace(landmark=landmarks))
+        t.models=[first,second];t.mp=Mock()
+        t.left=False;t.foot=False;t.failures=0
+        poses=t.read()
+        self.assertEqual([p.slot for p in poses],[0,1])
+        self.assertEqual(first.process.call_args.args[0].shape,(20,20,3))
+        second.process.return_value=SimpleNamespace(pose_landmarks=None)
+        self.assertEqual([p.slot for p in t.read()],[0])
