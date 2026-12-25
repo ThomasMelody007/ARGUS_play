@@ -1,0 +1,35 @@
+"""Headless interaction tests exercise the actual desktop menu and match loop."""
+import os
+os.environ["SDL_VIDEODRIVER"]="dummy"
+os.environ["SDL_AUDIODRIVER"]="dummy"
+import unittest
+from unittest.mock import patch
+import pygame as pg
+from argus_play.app import main
+from argus_play.arena import SPORTS
+from argus_play.settings import DEFAULTS
+
+class UITests(unittest.TestCase):
+    def run_events(self,events):
+        batches=iter(events)
+        with patch("argus_play.app.load_settings",return_value=DEFAULTS.copy()),patch("argus_play.app.read_history",return_value=[]),patch("argus_play.app.save_match"),patch("pygame.event.get",side_effect=lambda:next(batches,[])):
+            main(max_frames=len(events)+1)
+
+    def click(self,x,y):
+        return pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=(x,y))
+
+    def key(self,key):
+        return pg.event.Event(pg.KEYDOWN,key=key)
+
+    def test_all_sports_launch_from_menu(self):
+        for i,name in enumerate(SPORTS):
+            with self.subTest(sport=name):
+                self.run_events([[],[self.click(50+(i%5)*230,225+(i//5)*102)],[self.click(45,550)],[self.key(pg.K_SPACE)],[],[self.key(pg.K_ESCAPE)]])
+
+    def test_all_modes(self):
+        for i in range(6):
+            with self.subTest(mode=i):
+                self.run_events([[],[self.click(45+i*190,470)],[self.click(45,550)],[self.key(pg.K_SPACE),self.key(pg.K_RETURN)],[self.key(pg.K_p)],[self.key(pg.K_ESCAPE)]])
+
+    def test_navigation(self):
+        self.run_events([[],[self.click(210,110)],[self.click(350,110)],[self.click(45,110)]])
