@@ -45,3 +45,26 @@ class ActionAITests(unittest.TestCase):
             self.assertEqual(GestureLibrary(p).examples(key),())
     def test_no_motion_rejected(self):
         self.assertIsNone(make_template([(i*.1,features(pose(0))) for i in range(20)]))
+    def test_wrong_direction_rejected(self):
+        t=make_template(sample())
+        r=Recognizer()
+        for i in range(31):
+            p=pose(i/30)
+            other=PlayerPose(0,0,-p.relative[0],p.relative[1],scale=p.scale,elbow_relative=(-p.elbow_relative[0],p.elbow_relative[1]))
+            self.assertIsNone(r.update("bowling",other,i*.05,[t]*3))
+    def test_demo_missing_start_rejected(self):
+        d=Demonstration(0,0)
+        for i in range(31):
+            done,t=d.feed([pose(i/30)],2.5+i*.05)
+        self.assertTrue(done)
+        self.assertIsNone(t)
+    def test_demo_complete(self):
+        d=Demonstration(0,0)
+        for i in range(41):
+            done,t=d.feed([pose(i/40)],2+i*.05)
+        self.assertTrue(done)
+        self.assertIsNotNone(t)
+    def test_invalid_samples_rejected(self):
+        data=sample()
+        data[10]=(data[10][0],(float("nan"),0,0,0))
+        self.assertIsNone(make_template(data))

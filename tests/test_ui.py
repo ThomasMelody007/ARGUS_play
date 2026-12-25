@@ -72,3 +72,22 @@ class UITests(unittest.TestCase):
         with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.Motion.update") as update:
             self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
         update.assert_not_called()
+
+    def test_motion_ai_navigation(self):
+        self.run_events([[],[self.click(650,110)],[self.click(45,440)],[self.click(240,290)],[self.click(45,110)]])
+
+    def test_trained_match_uses_learned_trigger_not_threshold(self):
+        import time
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        for result in (None,.65):
+            with self.subTest(result=result):
+                camera=Mock()
+                camera.snapshot.return_value=CameraPacket(1,time.monotonic(),(PlayerPose(.4,.4,.45,.6),))
+                library=Mock()
+                library.examples.return_value=[object()]*3
+                with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.GestureLibrary",return_value=library),patch("argus_play.app.Motion.update",return_value=(.5,.9)),patch("argus_play.app.Recognizer.update",return_value=result) as model,patch("argus_play.app.Session.launch",return_value=True) as launch:
+                    self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
+                model.assert_called_once()
+                self.assertEqual(launch.call_count,int(result is not None))

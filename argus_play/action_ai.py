@@ -20,7 +20,7 @@ def features(pose):
     x,y=pose.relative
     s=max(.12,pose.scale)
     ex,ey=pose.elbow_relative if pose.elbow_relative is not None else (x,y)
-    return tuple(max(-4.,min(4.,v/s)) for v in (x,y,ex,ey))
+    return tuple(max(-4.,min(4.,v/s)) if isfinite(v) and isfinite(pose.scale) else float("nan") for v in (x,y,ex,ey))
 
 def distance(a,b):
     return sqrt(sum((x-y)**2 for x,y in zip(a,b))/DIM)
@@ -60,7 +60,8 @@ class Template:
 
 def make_template(samples):
     if len(samples)<8 or samples[-1][0]-samples[0][0]<.6:return None
-    if any(b[0]-a[0]>.30 for a,b in zip(samples,samples[1:])):return None
+    if any(not isfinite(t) or len(p)!=DIM or not all(isfinite(v) for v in p) for t,p in samples):return None
+    if any(not 0<b[0]-a[0]<=.30 for a,b in zip(samples,samples[1:])):return None
     points=resample(samples)
     if not points or excursion(points)<.24:return None
     return Template(samples[-1][0]-samples[0][0],points)
@@ -168,4 +169,6 @@ class Demonstration:
                 self.samples.append((now,features(p)))
                 break
         if now<self.started+self.countdown+self.duration:return False,None
+        if not self.samples or self.samples[0][0]>self.started+self.countdown+.3 or self.samples[-1][0]<self.started+self.countdown+self.duration-.3:
+            return True,None
         return True,make_template(self.samples)

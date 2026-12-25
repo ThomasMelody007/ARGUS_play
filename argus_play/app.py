@@ -354,7 +354,7 @@ def main(max_frames=None):
                         button(settings["names"][i],(30+i*170,270,160,46),lambda n=i:select_training_player(n),training_player==i)
                     count=len(library.examples(profile_key(game,settings["left"],training_player)))
                     say(f"Learned examples: {count} / {MIN_EXAMPLES} required",30,335,24)
-                    say("Record three complete, natural gestures. Start and finish in a relaxed position.",30,374,20,MUTED)
+                    say("Record three complete gestures, including the starting and finishing poses.",30,374,20,MUTED)
                     button("Record gesture",(30,420,205,55),start_demo,True)
                     button("Clear examples",(250,420,190,55),clear_demo)
                     button("Camera on/off",(455,420,190,55),toggle_camera)
