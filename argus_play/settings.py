@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from argus_play.history import history_path
 
-DEFAULTS={"fullscreen":False,"left":False,"camera":0,"rounds":5,"difficulty":"normal"}
+DEFAULTS={"fullscreen":False,"sound":True,"left":False,"camera":0,"rounds":5,"difficulty":"normal"}
 
 def load_settings(path=None):
     path=Path(path or history_path().with_name("settings.json"))

@@ -6,6 +6,7 @@ from argus_play.motion import Motion
 from argus_play.render import draw_arena
 from argus_play.settings import load_settings,save_settings
 from argus_play.history import save_match,read_history
+from argus_play.effects import Effects
 
 W,H=1200,760
 BG=(12,23,37)
@@ -19,6 +20,7 @@ def main(max_frames=None):
     import pygame as pg
     pg.init()
     settings=load_settings()
+    effects=Effects(pg)
     window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if settings["fullscreen"] else 0))
     pg.display.set_caption("ARGUS Play | Sports Arena")
     clock=pg.time.Clock()
@@ -99,6 +101,7 @@ def main(max_frames=None):
             control=slot if mode=="split" else 0
             if match.launch(player,aim[control],power[control]):
                 motions[control].reset()
+                if settings["sound"]: effects.play("shot")
 
     def calibrate():
         nonlocal status
@@ -163,9 +166,12 @@ def main(max_frames=None):
                         l,r,d,u=controls
                         aim[i]=clamp(aim[i]+(int(keys[r])-int(keys[l]))*dt*.65)
                         power[i]=clamp(power[i]+(int(keys[u])-int(keys[d]))*dt*.65,.05,1)
+                before=match.attempts[:]
                 match.update(dt)
+                if before!=match.attempts and settings["sound"]: effects.play("score")
             if match and match.finished and not recorded:
                 recorded=True
+                if settings["sound"]: effects.play("win")
                 try: save_match(game,match.scores);recent=read_history()
                 except OSError: status="Could not save scores"
             window.fill(BG)
@@ -192,7 +198,7 @@ def main(max_frames=None):
                     if mode=="split": say("Stand in separate camera halves; keyboard: arrows/Space and WASD/Enter.",30,646,16,MUTED)
                 elif page=="settings":
                     say("Settings",30,155,32)
-                    options=[("Fullscreen","fullscreen",not settings["fullscreen"]),("Hand: "+("Left" if settings["left"] else "Right"),"left",not settings["left"]),("Camera "+str(settings["camera"]),"camera",(settings["camera"]+1)%5),("Rounds "+str(settings["rounds"]),"rounds",{3:5,5:10,10:3}[settings["rounds"]]),("CPU "+settings["difficulty"],"difficulty",{"easy":"normal","normal":"hard","hard":"easy"}[settings["difficulty"]])]
+                    options=[("Fullscreen","fullscreen",not settings["fullscreen"]),("Hand: "+("Left" if settings["left"] else "Right"),"left",not settings["left"]),("Camera "+str(settings["camera"]),"camera",(settings["camera"]+1)%5),("Rounds "+str(settings["rounds"]),"rounds",{3:5,5:10,10:3}[settings["rounds"]]),("CPU "+settings["difficulty"],"difficulty",{"easy":"normal","normal":"hard","hard":"easy"}[settings["difficulty"]]),("Sound: "+("On" if settings["sound"] else "Off"),"sound",not settings["sound"])]
                     for i,(label,key,value) in enumerate(options):
                         button(label,(30,215+i*68,320,54),lambda k=key,v=value:set_setting(k,v))
                     button("Camera on/off",(420,215,200,54),toggle_camera)
