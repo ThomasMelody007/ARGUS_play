@@ -171,6 +171,11 @@ class Renderer:
         return self.targets[key]
 
     def render(self,sport,target,aim,shot,width,height):
+        # Pygame/SDL may own a different context; activate ours for each frame.
+        with self.ctx:
+            return self._render(sport,target,aim,shot,width,height)
+
+    def _render(self,sport,target,aim,shot,width,height):
         w,h=max(32,int(width)),max(32,int(height))
         scene=build_scene(sport)
         static=self._static(scene);dynamic=self._upload(dynamic_geometry(scene,target,aim,shot))
@@ -211,6 +216,7 @@ class Renderer:
     def close(self):
         if self.closed:return
         self.closed=True
+        self.ctx.__enter__()
         for v in self.cache.values():self._release_batches(v)
         for v in self.targets.values():
             for obj in v:obj.release()

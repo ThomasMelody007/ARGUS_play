@@ -8,7 +8,7 @@ from argus_play.diagnostics import tracking_status
 from argus_play.camera_worker import CameraWorker
 from argus_play.calibration import Calibration
 from argus_play.action_ai import GestureLibrary,Recognizer,Demonstration,profile_key,MIN_EXAMPLES
-from argus_play.render import draw_arena
+from argus_play.graphics import Graphics
 from argus_play.settings import load_settings,save_settings,player_left
 from argus_play.tracking import select_hand
 from argus_play.history import save_match,read_history
@@ -31,7 +31,8 @@ def main(max_frames=None):
     settings=load_settings()
     effects=Effects(pg)
     window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if settings["fullscreen"] else 0))
-    pg.display.set_caption("ARGUS Play | Sports Arena")
+    pg.display.set_caption("ARGUS Play | Sports Arena 3D")
+    graphics=Graphics(pg,settings["graphics"])
     icon=pg.Surface((48,48),pg.SRCALPHA)
     pg.draw.circle(icon,(30,147,187),(24,24),23)
     pg.draw.polygon(icon,WHITE,[(17,11),(36,24),(17,37)])
@@ -69,7 +70,9 @@ def main(max_frames=None):
         try: save_settings(settings)
         except OSError: status="Settings could not be saved"
         if key=="fullscreen":
+            graphics.set_quality(settings["graphics"])
             window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if value else 0))
+        if key=="graphics":graphics.set_quality(value)
         if key in ("smart_motion","action_ai","sensitivity"):
             for model in (*recognizers,*smart,probe,probe_ai):model.reset()
         if key=="sensitivity":
@@ -377,7 +380,7 @@ def main(max_frames=None):
                         button(spec.name,(bx,by,215,90),lambda n=name:select_game(n),game==name)
                         pg.draw.rect(window,spec.palette,(bx+12,by+77,191,4),border_radius=2)
                         if fonts[20].size(spec.name)[0]<115:
-                            draw_arena(pg,window,(bx+132,by+10,70,60),name,.5,.5)
+                            graphics.draw(window,(bx+132,by+10,70,60),name,.5,.5)
                     say("Game mode",30,418,24)
                     for i,(key,label) in enumerate(MODES.items()):
                         button(label,(30+i*190,456,180,48),lambda n=key:select_mode(n),mode==key)
@@ -398,6 +401,8 @@ def main(max_frames=None):
                     button("Camera: "+settings["camera_quality"],(420,351,235,54),lambda:set_setting("camera_quality",{"balanced":"detail","detail":"fast","fast":"balanced"}[settings["camera_quality"]]))
                     button("Sensitivity: "+settings["sensitivity"],(420,419,235,54),lambda:set_setting("sensitivity",{"low":"normal","normal":"high","high":"low"}[settings["sensitivity"]]))
                     button("Game preview: "+("On" if settings["game_preview"] else "Off"),(420,487,235,54),lambda:set_setting("game_preview",not settings["game_preview"]))
+                    button("Graphics: "+settings["graphics"].title(),(420,555,235,54),lambda:set_setting("graphics",{"high":"balanced","balanced":"fast","fast":"compatibility","compatibility":"high"}[settings["graphics"]]))
+                    say(graphics.label,420,620,16,MUTED)
                     if camera and packet:
                         say(f"{packet.fps:.0f} FPS | {len(visible)} tracked",750,530,20,MUTED)
                         say(f"Frame age: {max(0,(time.monotonic()-packet.timestamp)*1000):.0f} ms",750,560,16,MUTED)
@@ -466,23 +471,23 @@ def main(max_frames=None):
                         window.blit(preview_small,(1000,520))
                 say(status[:100],30,713,16,MUTED)
             else:
-                say(SPORTS[game].name,30,93,48)
-                say("Paused" if paused else ("Match complete" if match.finished else ("45-second challenge" if mode=="challenge" else MODES[mode])),30,151,20,MUTED)
+                say(SPORTS[game].name,30,83,32)
+                say("Paused" if paused else ("Match complete" if match.finished else ("45-second challenge" if mode=="challenge" else MODES[mode])),30,120,20,MUTED)
                 if mode=="challenge":
-                    say(f"{match.time_left:04.1f}s  |  Best streak {match.best_streaks[0]}",700,142,24,WHITE)
-                    pg.draw.rect(window,PANEL,(700,177,460,6),border_radius=3)
-                    pg.draw.rect(window,ACCENT,(700,177,int(460*match.time_left/match.challenge_duration),6),border_radius=3)
+                    say(f"{match.time_left:04.1f}s  |  Best streak {match.best_streaks[0]}",700,115,24,WHITE)
+                    pg.draw.rect(window,PANEL,(700,145,460,6),border_radius=3)
+                    pg.draw.rect(window,ACCENT,(700,145,int(460*match.time_left/match.challenge_duration),6),border_radius=3)
                 elif not match.finished and mode!="split" and not cup:
-                    say(f"Up next: {name_for(settings['names'],match.turn,mode)}",700,151,20,WHITE)
-                if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,151,20,MUTED)
+                    say(f"Up next: {name_for(settings['names'],match.turn,mode)}",700,120,20,WHITE)
+                if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,120,20,MUTED)
                 for i,score in enumerate(match.scores):
                     name=name_for(settings["names"],i,mode)[:12]
-                    say(f"{name}  {score} pts  /  {match.attempts[i]} shots",30+i*285,187,20,WHITE if i==match.turn or mode=="split" else MUTED)
+                    say(f"{name}  {score} pts  /  {match.attempts[i]} shots",30+i*285,153,20,WHITE if i==match.turn or mode=="split" else MUTED)
                 slots=2 if mode=="split" else 1
                 for i in range(slots):
                     player=i if slots==2 else match.turn
-                    rect=(30+i*575,230,560 if slots==2 else 1140,350)
-                    draw_arena(pg,window,rect,game,match.target(player),aim[i],match.shots.get(player),match.clock)
+                    rect=(30+i*575,188,560 if slots==2 else 1140,468)
+                    graphics.draw(window,rect,game,match.target(player),aim[i],match.shots.get(player),match.clock)
                     if slots==2:say(f"Player {i+1}",rect[0]+12,rect[1]+12,20)
                     if camera:
                         learned=settings["action_ai"] and len(library.examples(profile_key(game,hand_for(player),player)))>=MIN_EXAMPLES
@@ -492,38 +497,39 @@ def main(max_frames=None):
                         quality=tracking_status(pose,packet.fps if packet else 0,time.monotonic()-packet.timestamp if packet else 1,game=="football")
                         phase="Shot in flight" if player in match.shots else ("Match gesture" if learned else smart[i].phase if settings["smart_motion"] else "Ready")
                         say(phase if quality.good else quality.label,rect[0]+12,rect[1]+62,16,quality.color)
-                    say(f"Aim {aim[i]*100:.0f}%  |  Power {power[i]*100:.0f}% ",rect[0],590,20)
-                    pg.draw.rect(window,PANEL,(rect[0],625,220,10),border_radius=4)
-                    pg.draw.rect(window,ACCENT,(rect[0],625,int(220*power[i]),10),border_radius=4)
+                    say(f"Aim {aim[i]*100:.0f}%  |  Power {power[i]*100:.0f}% ",rect[0],663,20)
+                    pg.draw.rect(window,PANEL,(rect[0],689,220,8),border_radius=4)
+                    pg.draw.rect(window,ACCENT,(rect[0],689,int(220*power[i]),8),border_radius=4)
                     if SPORTS[game].kind in ("court","ring"):
                         quality=timing_quality(game,match.clock)
-                        say(f"Timing {quality*100:.0f}%",rect[0]+240,590,16,MUTED)
-                        pg.draw.rect(window,PANEL,(rect[0]+240,625,160,10),border_radius=5)
-                        pg.draw.rect(window,(88,178,117),(rect[0]+304,625,32,10),border_radius=3)
+                        say(f"Timing {quality*100:.0f}%",rect[0]+240,663,16,MUTED)
+                        pg.draw.rect(window,PANEL,(rect[0]+240,689,160,8),border_radius=5)
+                        pg.draw.rect(window,(88,178,117),(rect[0]+304,689,32,8),border_radius=3)
                         marker=rect[0]+240+int((match.clock%2.4)/2.4*158)
-                        pg.draw.line(window,WHITE,(marker,621),(marker,639),3)
+                        pg.draw.line(window,WHITE,(marker,685),(marker,701),3)
                     if player in match.last_shots and not match.finished:
                         pts,bonus,_,_,_=match.last_shots[player]
-                        say(f"Last +{pts+bonus}  |  Streak {match.streaks[player]}",rect[0],642,16,MUTED)
-                    if not match.finished:button("Shoot",(rect[0]+rect[2]-120,623,110,48),lambda n=i:shoot(n),True)
+                        say(f"Last +{pts+bonus}  |  Streak {match.streaks[player]}",rect[0],705,16,MUTED)
+                    if not match.finished:button("Shoot",(rect[0]+rect[2]-120,663,110,44),lambda n=i:shoot(n),True)
                 if match.finished:
                     result=f"Score: {match.scores[0]}" if len(match.scores)==1 else ("Draw" if len(match.winner)>1 else f"{name_for(settings['names'],match.winner[0],mode)} wins")
-                    say(result,30,657,32)
+                    say(result,30,705,24)
                     if cup:
-                        if cup.finished: say(f"Cup totals {cup.totals}",450,660,24)
-                        button("Finish cup" if cup.finished else "Next sport",(980,660,190,48),next_cup,True)
-                    else: button("Play again",(980,660,190,48),start,True)
+                        if cup.finished: say(f"Cup totals {cup.totals}",450,705,20)
+                        button("Finish cup" if cup.finished else "Next sport",(980,705,190,42),next_cup,True)
+                    else: button("Play again",(980,705,190,42),start,True)
                 else:
-                    say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
-                    say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
+                    say(match.last_result or SPORTS[game].gesture,30,737,16,MUTED)
+                    say("P pause  |  K calibrate  |  Space shoot",650,737,16,MUTED)
                 if camera and packet and preview_small is not None and settings["game_preview"]:
-                    window.blit(preview_small,(1000,245))
-                    say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,369,16,MUTED)
-                say(status[:85],30,715,16,MUTED)
+                    window.blit(preview_small,(1000,200))
+                    say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,324,16,MUTED)
+                say(graphics.label,950,85,16,MUTED)
             pg.display.flip()
     finally:
         if camera: camera.close()
         if retiring: retiring.close()
+        graphics.close()
         pg.quit()
 
 if __name__=="__main__":
