@@ -31,7 +31,7 @@ class CameraTracker:
         self.models=[]
         try:
             for _ in range(2 if split else 1):
-                self.models.append(mp.solutions.pose.Pose(model_complexity=0,min_detection_confidence=.55,min_tracking_confidence=.5))
+                self.models.append(mp.solutions.pose.Pose(model_complexity=0 if split or quality=="fast" else 1,min_detection_confidence=.60,min_tracking_confidence=.55))
         except Exception:
             self.close()
             raise

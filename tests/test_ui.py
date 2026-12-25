@@ -46,3 +46,29 @@ class UITests(unittest.TestCase):
         saved.assert_called_once()
         self.assertEqual(saved.call_args.args[0],"bowling")
         self.assertEqual(len(saved.call_args.args[1]),1)
+
+    def test_camera_packet_only_processed_once(self):
+        import time
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        camera=Mock()
+        now=time.monotonic()
+        packets=iter([None,None,CameraPacket(1,now,(PlayerPose(.4,.4,.45,.6),))])
+        fallback=CameraPacket(1,now,(PlayerPose(.4,.4,.45,.6),))
+        camera.snapshot.side_effect=lambda:next(packets,fallback)
+        with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.Motion.update",return_value=(.5,None)) as update:
+            self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[],[],[]])
+        self.assertEqual(update.call_count,1)
+        camera.close.assert_called_once()
+
+    def test_stale_camera_packet_does_not_fire(self):
+        import time
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        camera=Mock()
+        camera.snapshot.return_value=CameraPacket(1,time.monotonic()-3,(PlayerPose(.4,.4,.8,.6),))
+        with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.Motion.update") as update:
+            self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
+        update.assert_not_called()

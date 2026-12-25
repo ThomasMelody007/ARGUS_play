@@ -38,6 +38,7 @@ def main(max_frames=None):
     status="Camera off. Use keyboard or click Shoot."
     motions=[Motion(sensitivity={"low":.75,"normal":1.,"high":1.3}[settings["sensitivity"]]) for _ in range(2)];aim=[.5,.5];power=[.7,.7]
     packet=None;last_seq=0;calibration=None;retiring=None
+    preview_sequence=-1;preview=None;preview_small=None;preview_large=None
     camera_enabled=False
     cup=None
     visible=set()
@@ -68,11 +69,12 @@ def main(max_frames=None):
             restart_camera()
 
     def restart_camera():
-        nonlocal camera,camera_enabled,status,visible,packet,last_seq,calibration,retiring
+        nonlocal camera,camera_enabled,status,visible,packet,last_seq,calibration,retiring,preview_sequence,preview,preview_small,preview_large
         if camera:
             if not camera.close(): retiring=camera
             camera=None
         packet=None;last_seq=0;calibration=None
+        preview_sequence=-1;preview=preview_small=preview_large=None
         visible=set()
         for m in motions: m.reset();m.neutral=0.
         if not camera_enabled: return
@@ -196,6 +198,15 @@ def main(max_frames=None):
                     if packet.sequence!=last_seq:
                         last_seq=packet.sequence
                         visible={p.slot for p in packet.poses}
+                        if status.startswith("Starting camera"):
+                            status="Camera ready | K to calibrate"
+                        if packet.frame is not None and packet.sequence!=preview_sequence:
+                            frame=packet.frame
+                            rgb=frame[:,:,::-1].copy()
+                            preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB").copy()
+                            preview_small=pg.transform.smoothscale(preview,(160,120))
+                            preview_large=pg.transform.smoothscale(preview,(400,300))
+                            preview_sequence=packet.sequence
                         for slot in range(2):
                             if slot not in visible:motions[slot].lost(packet.timestamp)
                         if calibration:
@@ -298,14 +309,11 @@ def main(max_frames=None):
                         if isinstance(item,dict):
                             say(str(item.get("game","")).title()+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
                     if not recent:say("Complete a match to see results.",30,220,20,MUTED)
-                if camera and packet and packet.frame is not None:
-                    frame=packet.frame
-                    rgb=frame[:,:,::-1].copy()
-                    preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
+                if camera and preview_small is not None:
                     if page=="settings":
-                        window.blit(pg.transform.smoothscale(preview,(400,300)),(750,215))
+                        window.blit(preview_large,(750,215))
                     elif page=="games":
-                        window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,520))
+                        window.blit(preview_small,(1000,520))
                 say(status[:100],30,713,16,MUTED)
             else:
                 say(SPORTS[game].name,30,93,48)
@@ -336,11 +344,8 @@ def main(max_frames=None):
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
                     say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
-                if camera and packet and packet.frame is not None:
-                    frame=packet.frame
-                    rgb=frame[:,:,::-1].copy()
-                    preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
-                    window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,245))
+                if camera and packet and preview_small is not None:
+                    window.blit(preview_small,(1000,245))
                     say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,369,16,MUTED)
                 say(status[:85],30,715,16,MUTED)
             pg.display.flip()
