@@ -262,14 +262,14 @@ def main(max_frames=None):
                     calibration=None;packet=None;demo=None
                     for m in motions:m.reset()
                     for model in (*recognizers,*smart,probe,probe_ai):model.reset()
-                elif packet and now-packet.timestamp<=.45:
+                elif packet and -.05<=now-packet.timestamp<=.45:
                     if packet.sequence!=last_seq:
                         last_seq=packet.sequence
                         active_poses=tuple(q for p in packet.poses if (q:=select_hand(p,hand_for(player_for(p.slot)))) is not None)
                         visible={p.slot for p in active_poses}
                         if status.startswith("Starting camera"):
                             status="Camera ready | K to calibrate"
-                        if packet.frame is not None and packet.sequence!=preview_sequence:
+                        if packet.frame is not None and packet.sequence!=preview_sequence and (match is None or settings["game_preview"]):
                             frame=packet.frame
                             rgb=frame[:,:,::-1].copy()
                             preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB").copy()
@@ -397,6 +397,7 @@ def main(max_frames=None):
                     button("Calibrate",(420,283,200,54),calibrate)
                     button("Camera: "+settings["camera_quality"],(420,351,235,54),lambda:set_setting("camera_quality",{"balanced":"detail","detail":"fast","fast":"balanced"}[settings["camera_quality"]]))
                     button("Sensitivity: "+settings["sensitivity"],(420,419,235,54),lambda:set_setting("sensitivity",{"low":"normal","normal":"high","high":"low"}[settings["sensitivity"]]))
+                    button("Game preview: "+("On" if settings["game_preview"] else "Off"),(420,487,235,54),lambda:set_setting("game_preview",not settings["game_preview"]))
                     if camera and packet:
                         say(f"{packet.fps:.0f} FPS | {len(visible)} tracked",750,530,20,MUTED)
                         say(f"Frame age: {max(0,(time.monotonic()-packet.timestamp)*1000):.0f} ms",750,560,16,MUTED)
@@ -515,7 +516,7 @@ def main(max_frames=None):
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
                     say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
-                if camera and packet and preview_small is not None:
+                if camera and packet and preview_small is not None and settings["game_preview"]:
                     window.blit(preview_small,(1000,245))
                     say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,369,16,MUTED)
                 say(status[:85],30,715,16,MUTED)

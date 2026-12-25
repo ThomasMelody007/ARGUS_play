@@ -123,3 +123,14 @@ class UITests(unittest.TestCase):
 
     def test_challenge_menu_launch(self):
         self.run_events([[],[self.click(890,550)],[self.key(pg.K_SPACE)],[],[self.key(pg.K_ESCAPE)]])
+
+    def test_future_camera_packet_is_ignored(self):
+        import time
+        from argus_play.camera_worker import CameraPacket
+        from argus_play.tracking import PlayerPose
+        from unittest.mock import Mock
+        camera=Mock()
+        camera.snapshot.return_value=CameraPacket(1,time.monotonic()+10,(PlayerPose(.4,.4,.8,.6),))
+        with patch("argus_play.app.CameraWorker",return_value=camera),patch("argus_play.app.Motion.update") as update:
+            self.run_events([[],[self.click(45,550)],[self.key(pg.K_c)],[],[]])
+        update.assert_not_called()
