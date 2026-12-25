@@ -13,6 +13,7 @@ class PlayerPose:
     slot: int = 0
     aspect: float = 1.
     confidence: float = 1.
+    elbow_relative: tuple | None = None
 
     @property
     def relative(self):
@@ -76,7 +77,9 @@ class CameraTracker:
             if confidence<.6:
                 continue
             scale=max(.12,abs(lm[11].x-lm[12].x)*aspect,abs(lm[23].y-lm[11].y))
-            poses.append(PlayerPose(1-shoulder.x,shoulder.y,1-wrist.x,wrist.y,True,scale,slot,aspect,confidence))
+            joint=lm[23 if self.left else 24] if self.foot else lm[13 if self.left else 14]
+            elbow=((shoulder.x-joint.x)*aspect,joint.y-shoulder.y) if joint.visibility>=.5 else None
+            poses.append(PlayerPose(1-shoulder.x,shoulder.y,1-wrist.x,wrist.y,True,scale,slot,aspect,confidence,elbow))
             self.mp.solutions.drawing_utils.draw_landmarks(model_image,result.pose_landmarks,self.mp.solutions.pose.POSE_CONNECTIONS)
             frame[:,start:end]=self.cv2.flip(model_image,1)
         self.last_frame=frame
