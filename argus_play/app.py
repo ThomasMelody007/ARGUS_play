@@ -9,6 +9,7 @@ from argus_play.history import save_match,read_history
 from argus_play.effects import Effects
 from argus_play.tournament import Cup
 from argus_play.statistics import summarize
+from argus_play.profiles import PALETTES,name_for
 
 W,H=1200,760
 BG=(12,23,37)
@@ -25,6 +26,10 @@ def main(max_frames=None):
     effects=Effects(pg)
     window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if settings["fullscreen"] else 0))
     pg.display.set_caption("ARGUS Play | Sports Arena")
+    icon=pg.Surface((48,48),pg.SRCALPHA)
+    pg.draw.circle(icon,(30,147,187),(24,24),23)
+    pg.draw.polygon(icon,WHITE,[(17,11),(36,24),(17,37)])
+    pg.display.set_icon(icon)
     clock=pg.time.Clock()
     fonts={n:pg.font.SysFont("segoeui",n,bold=n>=30) for n in (16,20,24,32,48)}
     game="bowling";mode="solo";match=None;camera=None
@@ -34,6 +39,7 @@ def main(max_frames=None):
     cup=None
     visible=set()
     paused=False;page="games";buttons=[];frames=0;recorded=False
+    editing=None;draft=""
     recent=read_history()
     running=True
 
@@ -42,7 +48,7 @@ def main(max_frames=None):
 
     def button(label,rect,action,active=False):
         rect=pg.Rect(rect)
-        pg.draw.rect(window,ACCENT if active else PANEL,rect,border_radius=10)
+        pg.draw.rect(window,PALETTES[settings["theme"]] if active else PANEL,rect,border_radius=10)
         say(label,rect.x+12,rect.y+max(5,(rect.h-fonts[20].get_height())//2),20)
         buttons.append((rect,action))
 
@@ -132,6 +138,10 @@ def main(max_frames=None):
             status="Calibration saved for this session" if poses else "No visible player to calibrate"
         else: status="Enable camera first"
 
+    def edit_name(index):
+        nonlocal editing,draft
+        editing=index;draft=settings["names"][index]
+
     def show_page(name):
         nonlocal page
         page=name
@@ -144,6 +154,14 @@ def main(max_frames=None):
             for event in pg.event.get():
                 if event.type==pg.QUIT: running=False
                 elif event.type==pg.KEYDOWN:
+                    if editing is not None:
+                        if event.key==pg.K_RETURN:
+                            names=settings["names"][:];names[editing]=draft.strip() or f"Player {editing+1}"
+                            set_setting("names",names);editing=None
+                        elif event.key==pg.K_ESCAPE: editing=None
+                        elif event.key==pg.K_BACKSPACE: draft=draft[:-1]
+                        elif len(draft)<16 and getattr(event,"unicode","").isprintable(): draft+=event.unicode
+                        continue
                     if event.key==pg.K_ESCAPE:
                         match=None;paused=False;page="games";cup=None
                         for m in motions: m.reset()
@@ -199,7 +217,7 @@ def main(max_frames=None):
             say("F11 Fullscreen  |  C Camera  |  Esc Menu",720,32,16,MUTED)
             pg.draw.line(window,(43,68,87),(30,76),(1170,76),2)
             if match is None:
-                for i,(title,name) in enumerate((("Sports","games"),("Settings","settings"),("Statistics","stats"))):
+                for i,(title,name) in enumerate((("Sports","games"),("Settings","settings"),("Statistics","stats"),("Players","players"))):
                     button(title,(30+i*150,90,140,43),lambda n=name:show_page(n),page==name)
                 if page=="games":
                     say("Choose your sport",30,151,32)
@@ -224,6 +242,14 @@ def main(max_frames=None):
                         button(label,(30,215+i*68,320,54),lambda k=key,v=value:set_setting(k,v))
                     button("Camera on/off",(420,215,200,54),toggle_camera)
                     button("Calibrate",(420,283,200,54),calibrate)
+                elif page=="players":
+                    say("Local player names",30,150,32)
+                    for i,name in enumerate(settings["names"]):
+                        button(name,(30,215+i*72,340,54),lambda n=i:edit_name(n))
+                    button("Change accent",(420,215,220,54),lambda:set_setting("theme",(settings["theme"]+1)%len(PALETTES)))
+                    if editing is not None:
+                        say("Type a name, Enter to save, Esc to cancel",30,535,20,MUTED)
+                        say(draft+"|",30,575,32)
                 else:
                     say("Match history",30,150,32)
                     summary=summarize(recent)
@@ -252,7 +278,7 @@ def main(max_frames=None):
                 say("Paused" if paused else ("Match complete" if match.finished else MODES[mode]),30,151,20,MUTED)
                 if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,151,20,MUTED)
                 for i,score in enumerate(match.scores):
-                    name="CPU" if mode=="cpu" and i==1 else f"P{i+1}"
+                    name=name_for(settings["names"],i,mode)[:12]
                     say(f"{name}  {score} pts  /  {match.attempts[i]} shots",30+i*285,187,20,WHITE if i==match.turn or mode=="split" else MUTED)
                 slots=2 if mode=="split" else 1
                 for i in range(slots):
@@ -267,7 +293,7 @@ def main(max_frames=None):
                         say(f"Timing {timing_quality(game,match.clock)*100:.0f}%",rect[0]+240,590,16,MUTED)
                     if not match.finished:button("Shoot",(rect[0]+rect[2]-120,623,110,48),lambda n=i:shoot(n),True)
                 if match.finished:
-                    result="Draw" if len(match.winner)>1 else f"Player {match.winner[0]+1} wins"
+                    result=f"Score: {match.scores[0]}" if len(match.scores)==1 else ("Draw" if len(match.winner)>1 else f"{name_for(settings['names'],match.winner[0],mode)} wins")
                     say(result,30,657,32)
                     if cup:
                         if cup.finished: say(f"Cup totals {cup.totals}",450,660,24)

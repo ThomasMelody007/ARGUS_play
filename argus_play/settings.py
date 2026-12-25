@@ -1,9 +1,10 @@
 """Validated local preferences."""
 import json
+from argus_play.profiles import player_names,PALETTES
 from pathlib import Path
 from argus_play.history import history_path
 
-DEFAULTS={"fullscreen":False,"sound":True,"left":False,"camera":0,"rounds":5,"difficulty":"normal"}
+DEFAULTS={"fullscreen":False,"names":["Player 1","Player 2","Player 3","Player 4"],"theme":0,"sound":True,"left":False,"camera":0,"rounds":5,"difficulty":"normal"}
 
 def load_settings(path=None):
     path=Path(path or history_path().with_name("settings.json"))
@@ -20,6 +21,8 @@ def load_settings(path=None):
     if out["camera"] not in range(5): out["camera"]=0
     if out["rounds"] not in (3,5,10): out["rounds"]=5
     if out["difficulty"] not in ("easy","normal","hard"): out["difficulty"]="normal"
+    out["names"]=player_names(out["names"])
+    if out["theme"] not in range(len(PALETTES)): out["theme"]=0
     return out
 
 def save_settings(settings,path=None):
