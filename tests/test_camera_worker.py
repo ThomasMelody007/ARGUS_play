@@ -37,3 +37,10 @@ class WorkerTests(unittest.TestCase):
         for i in range(7):
             result=cal.feed([PlayerPose(0,0,.1,0)],i*.1)
         self.assertEqual(result,{})
+
+    def test_calibration_handles_body_scale_change(self):
+        cal=Calibration([0],0)
+        for i in range(7):
+            scale=.2+i*.02
+            result=cal.feed([PlayerPose(0,0,scale*.4,0,scale=scale)],i*.1)
+        self.assertAlmostEqual(result[0]/cal.scales[0],.4)

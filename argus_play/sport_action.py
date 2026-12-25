@@ -17,12 +17,12 @@ PROFILES={
     "archery":("side",.34,.20,2.4), "darts":("extend",.23,.10,1.4),
 }
 
-def vector(pose):
-    s=max(.12,pose.scale)
+def vector(pose,scale=None,depth_weight=1.):
+    s=max(.12,pose.scale if scale is None else scale)
     x,y=pose.relative
     z=getattr(pose,"depth_relative",None)
     z=0. if z is None else z
-    return (x/s,y/s,z/s)
+    return (x/s,y/s,z/s*depth_weight)
 
 def norm(v): return hypot(*v)
 def subtract(a,b): return tuple(x-y for x,y in zip(a,b))
@@ -44,11 +44,12 @@ class SportAction:
     last_release: float=-100.
     pending: tuple|None=None
     locked_aim: float=.5
+    scale: float|None=None
 
     def reset(self):
         self.phase="Find a steady stance"; self.confidence=self.progress=0.
         self.points.clear();self.last=None;self.stamp=-100.
-        self.ready_since=None;self.start=None;self.path=self.extreme=self.signed_peak=0.;self.pending=None
+        self.ready_since=None;self.start=None;self.path=self.extreme=self.signed_peak=0.;self.pending=None;self.scale=None
 
     def update(self,sport,pose,now,aim=.5,sensitivity=1.):
         v=vector(pose)
@@ -57,6 +58,10 @@ class SportAction:
         if now<=self.stamp:return None
         dt=now-self.stamp
         if dt>.30:self.reset()
+        if self.scale is None:self.scale=pose.scale
+        else:self.scale+=(pose.scale-self.scale)*clamp(dt/(dt+.30),.025,.5)
+        axis=PROFILES[sport][0]
+        v=vector(pose,self.scale,1. if axis=="extend" else .60 if axis=="up" else .20)
         if self.last is None:
             self.last=v;self.stamp=now;self.ready_since=now;self.points.append((now,v));return None
         dt=now-self.stamp

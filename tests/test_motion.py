@@ -51,3 +51,8 @@ class MotionTests(unittest.TestCase):
         feed(m,[(.7,0)]*8,"court")
         self.assertIsNone(m.update(-100,0,1.4,"court")[1])
         self.assertIsNone(m.update(0,0,1.45,"court")[1])
+
+    def test_normalized_neutral_when_player_changes_distance(self):
+        m=Motion(neutral=.10,neutral_scale=.25)
+        a,_=m.update(.20,0,1,"court",.50)
+        self.assertAlmostEqual(a,.5)

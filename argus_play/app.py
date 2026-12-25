@@ -86,7 +86,7 @@ def main(max_frames=None):
         for model in (*recognizers,*smart,probe,probe_ai):model.reset()
         preview_sequence=-1;preview=preview_small=preview_large=None
         visible=set();active_poses=()
-        for m in motions: m.reset();m.neutral=0.
+        for m in motions: m.reset();m.neutral=0.;m.neutral_scale=None
         if not camera_enabled: return
         try:
             if retiring and not retiring.close():
@@ -180,7 +180,7 @@ def main(max_frames=None):
         hands[player]={"default":"left","left":"right","right":"default"}[hands[player]]
         set_setting("hands",hands)
         for model in (*recognizers,*smart,probe,probe_ai):model.reset()
-        for motion in motions:motion.reset();motion.neutral=0.
+        for motion in motions:motion.reset();motion.neutral=0.;motion.neutral_scale=None
 
     def select_training_player(value):
         nonlocal training_player,demo,probe_hit
@@ -285,6 +285,7 @@ def main(max_frames=None):
                             if result is not None:
                                 for slot,neutral in result.items():
                                     motions[slot].neutral=neutral
+                                    motions[slot].neutral_scale=calibration.scales.get(slot)
                                     motions[slot].reset()
                                 status="Calibration complete" if result else "Calibration failed: stay still and visible, then retry"
                                 calibration=None
@@ -351,7 +352,7 @@ def main(max_frames=None):
                 before=match.attempts[:];old_turn=match.turn
                 match.update(dt)
                 if old_turn!=match.turn:
-                    motions[0].reset();motions[0].neutral=0.
+                    motions[0].reset();motions[0].neutral=0.;motions[0].neutral_scale=None
                     smart[0].reset();recognizers[0].reset()
                 if before!=match.attempts and settings["sound"]: effects.play("score")
             if match and match.finished and not recorded:

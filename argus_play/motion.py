@@ -7,6 +7,7 @@ from argus_play.smoothing import PoseFilter
 @dataclass
 class Motion:
     neutral: float = 0.
+    neutral_scale: float | None = None
     armed: bool = False
     last: tuple | None = None
     last_time: float = 0.
@@ -48,7 +49,7 @@ class Motion:
             self.lost(now)
             return self.aim,None
         fx,fy,speed,body_scale=result
-        x=(fx-self.neutral)/body_scale
+        x=fx/body_scale-self.neutral/(self.neutral_scale or body_scale)
         y=fy/body_scale
         self.aim=clamp(.5+x*.6)
         if self.tracking_since is None:
