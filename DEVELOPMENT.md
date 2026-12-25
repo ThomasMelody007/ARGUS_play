@@ -1,5 +1,5 @@
 # Development
 
-Run `python -m pip install -e .`, then `python -m unittest discover -s tests -v`. A headless Linux smoke check can use `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy python -m argus_play.app` and quit with a posted pygame QUIT event. Use BUILD.bat on Windows for a packaged directory. Test a real camera on Windows before claiming webcam support is verified on that hardware.
+Run `python -m pip install -e .`, then `python -m unittest discover -s tests -v`. Headless menu smoke: `python -m argus_play.app --smoke-test`. Synthetic motion replay: `python -m argus_play.app --motion-smoke-test`. Pose model smoke: `python -m argus_play.app --pose-smoke-test`. Use BUILD.bat on Windows for a packaged directory. CI runs these checks on the packaged executable.
 
-The rules module is deterministic so match logic can be tested without a camera. The tracker returns one pose and does not identify two people simultaneously. The pygame app handles menus and the 2D arcade playfield.
+CameraTracker supplies body-relative landmarks and optional alternate limbs per fixed camera zone; CameraWorker publishes the latest packet. SportAction segments the active limb movement; Recognizer classifies personal temporal examples. Session manages deterministic rules and scoring, while pygame handles original perspective arcade rendering. No physical webcam accuracy claims should rely solely on the synthetic tests.

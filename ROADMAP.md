@@ -1,7 +1,10 @@
 # Roadmap
 
-## Implemented
-Ten arcade sports; six selectable modes plus local Sports Cup; original perspective arenas; animated shots; split-zone pose tracking; profiles, settings, sound effects, history and achievements; automated Windows packaging.
+## Implemented through v0.4.0
+Ten original arcade sports; solo, CPU, local turns, simultaneous split-zone and practice modes; local Sports Cup; timed Challenge and streak scoring; distinct perspective arenas and equipment; Smart Motion and optional learnable gesture AI; per-player handedness; live motion rehearsal and diagnostics; camera quality/performance settings; local profiles, history and achievements; Windows tests and packaging including synthetic motion replay.
 
 ## Further work
-Full 3D rendering and regulation sport mechanics, accurate club/racket/ball simulation, persistent person identity tracking with occlusion handling, online play, more sophisticated AI, physical webcam performance validation and an installer rather than an extracted application folder.
+- Real hardware testing and tuning across different webcams, lighting, people and movement styles.
+- Persistent multi-person tracking beyond fixed left/right camera zones, full-body motion and occlusion recovery.
+- Regulation sport rules, more accurate club/racket/ball simulation and full 3D rendering.
+- A dedicated Windows installer and optional online multiplayer.

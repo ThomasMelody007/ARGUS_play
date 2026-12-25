@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.4.0 — Motion and Arena Overhaul
+
+1. Smart Motion: sport-specific temporal gesture segmentation with steady setup, directional travel, release, cooldown and discontinuity cancellation, without personal training.
+2. Golf and archery distinguish draw/backswing from release. Relative depth assists punches, throws and kicks; smoothed body scale and calibrated aim reduce distance-dependent drift.
+3. Learned Motion AI trims idle sections, accepts varied tempos and estimates power relative to personal examples. Existing profiles remain readable.
+4. Live camera quality, framing, latency and FPS information; motion rehearsal with action progress and recognition feedback before gameplay.
+5. Per-player left/right preferences using both detected limbs. Split-zone players retain independent controls, and keyboard fallback works for a missing player without affecting the tracked player.
+6. Fast, Balanced and Detail camera modes; Detail requests full models in both split zones and higher capture resolution. Optional gameplay preview saves UI processing.
+7. 45-second Challenge mode, shot streaks and bonus scoring; separate local challenge records. Regular scoring unchanged.
+8. Original sport-specific arena lighting, equipment, surfaces, aim guides, trajectory effects and improved timing/turn/score displays.
+9. Safer timestamp validation, atomic match-history writes and calibrated turn resets.
+10. Expanded regression suite and packaged executable replay of 30 synthetic sport actions across 15, 30 and 60 FPS.
+
+Limitations: Smart Motion is a sport-aware rule/trajectory engine backed by local pose AI; the optional learned classifier uses personal examples, not a universal video model. Camera accuracy, actual latency and performance are not hardware-validated. Games remain original perspective-rendered arcade challenges, not regulation simulations or full 3D.
+
 ## v0.3.0 — Learnable Motion AI
 
 1. Local temporal action recognition from body-normalized joint trajectories with dynamic time warping.

@@ -17,3 +17,10 @@
 - Enable the camera, record three complete gestures for the selected sport and hand. Start after the countdown and complete the movement within the recording window; keep the limb in view.
 - The game uses learned action recognition only when the selected profile has at least three examples and Learned AI is on. Clear examples to start over or switch the feature off.
 - In two-player simultaneous mode train each person in their assigned half; in turn-taking modes train each player individually in the camera view.
+
+### Smart Motion (default from v0.4.0)
+- Stand in view and wait for Ready. Set your aim while holding a steady pose, then perform one complete gesture. Aim is held during the smart swing.
+- Bowling, basketball and football: upward or forward release. Golf and archery: deliberately draw sideways and return. Tennis, table tennis and badminton: sideways sweep. Boxing and darts: forward extension or directed hand travel.
+- Motion AI shows live rehearsal feedback. Learned AI overrides Smart Motion only for a trained player/sport/hand profile. Switch both off to use classic controls.
+- Choose individual hands on Players, and use Detail only if camera FPS remains adequate. Disable Game preview if rendering is slow.
+- Challenge: choose any sport, then select Challenge; accurate consecutive shots earn streak bonuses during a 45-second timer.
