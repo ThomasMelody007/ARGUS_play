@@ -1,157 +1,247 @@
-"""Original ARGUS Play sports arcade."""
+"""ARGUS Play sports arcade, original local multiplayer game."""
 import time
-from argus_play.gestures import Gesture
-from argus_play.rules import Match, bowl_score, golf_score, tennis_score
-from argus_play.history import save_match, read_history
+from argus_play.arena import SPORTS, clamp, timing_quality
+from argus_play.session import Session
+from argus_play.motion import Motion
+from argus_play.render import draw_arena
+from argus_play.settings import load_settings,save_settings
+from argus_play.history import save_match,read_history
 
+W,H=1200,760
+BG=(12,23,37)
+PANEL=(25,43,63)
+WHITE=(236,246,255)
+MUTED=(148,177,199)
+ACCENT=(30,147,187)
+MODES={"solo":"Solo","cpu":"Vs CPU","duo":"2 players","party":"4 players","split":"Simultaneous","practice":"Practice"}
 
-def main():
-    import pygame
-    pygame.init()
-    screen = pygame.display.set_mode((1000, 680))
-    pygame.display.set_caption('ARGUS Play')
-    font = pygame.font.SysFont('segoeui', 25)
-    large = pygame.font.SysFont('segoeui', 52, bold=True)
-    clock = pygame.time.Clock()
-    blue, white, muted = (62, 175, 235), (236, 246, 255), (145, 170, 191)
-    game, players, match, camera = 'bowling', 1, None, None
-    message, aim, power, origin, pose = 'Camera off', .5, .5, None, None
-    buttons = []
-    gesture = Gesture()
-    running = True
+def main(max_frames=None):
+    import pygame as pg
+    pg.init()
+    settings=load_settings()
+    window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if settings["fullscreen"] else 0))
+    pg.display.set_caption("ARGUS Play | Sports Arena")
+    clock=pg.time.Clock()
+    fonts={n:pg.font.SysFont("segoeui",n,bold=n>=30) for n in (16,20,24,32,48)}
+    game="bowling";mode="solo";match=None;camera=None
+    status="Camera off. Use keyboard or click Shoot."
+    motions=[Motion(),Motion()];aim=[.5,.5];power=[.7,.7]
+    camera_enabled=False
+    visible=set()
+    paused=False;page="games";buttons=[];frames=0;recorded=False
+    recent=read_history()
+    running=True
 
-    def text(value, x, y, color=white, big=False):
-        screen.blit((large if big else font).render(str(value), True, color), (x, y))
+    def say(value,x,y,size=20,color=WHITE):
+        window.blit(fonts[size].render(str(value),True,color),(x,y))
 
-    def button(value, rect, action, selected=False):
-        box = pygame.Rect(rect)
-        pygame.draw.rect(screen, blue if selected else (29, 47, 68), box, border_radius=12)
-        text(value, box.x + 15, box.y + 12)
-        buttons.append((box, action))
+    def button(label,rect,action,active=False):
+        rect=pg.Rect(rect)
+        pg.draw.rect(window,ACCENT if active else PANEL,rect,border_radius=10)
+        say(label,rect.x+12,rect.y+max(5,(rect.h-fonts[20].get_height())//2),20)
+        buttons.append((rect,action))
 
-    def start():
-        nonlocal match, origin
-        match, origin = Match(players=players, game=game), None
-        gesture.reset()
+    def set_setting(key,value):
+        nonlocal window,status
+        settings[key]=value
+        try: save_settings(settings)
+        except OSError: status="Settings could not be saved"
+        if key=="fullscreen":
+            window=pg.display.set_mode((W,H),pg.SCALED|(pg.FULLSCREEN if value else 0))
+        if camera and key in ("camera","left"):
+            restart_camera()
 
-    def toggle_camera():
-        nonlocal camera, message
+    def restart_camera():
+        nonlocal camera,camera_enabled,status,visible
         if camera:
             camera.close()
-            camera, message = None, 'Camera off'
-        else:
-            try:
-                from argus_play.tracking import CameraTracker
-                camera = CameraTracker()
-                message = 'Camera on: keep shoulders and right wrist visible'
-            except Exception as exc:
-                message = str(exc)
+            camera=None
+        visible=set()
+        for m in motions: m.reset()
+        if not camera_enabled: return
+        try:
+            from argus_play.tracking import CameraTracker
+            camera=CameraTracker(settings["camera"],mode=="split",settings["left"],game=="football")
+            status="Camera on | stay in your assigned zone"
+        except Exception as exc:
+            status=f"Camera unavailable: {exc}"
+            camera_enabled=False
 
-    def shoot():
-        nonlocal message
-        if match and not match.finished:
-            score = {'bowling': bowl_score, 'golf': golf_score, 'tennis': tennis_score}[game](aim, power)
-            player = match.turn + 1
-            match.award(score)
-            if match.finished:
-                try:
-                    save_match(game, match.scores)
-                except OSError:
-                    pass  # Gameplay continues if local storage is unavailable.
-            message = f'Player {player} scored {score}'
+    def toggle_camera():
+        nonlocal camera_enabled,status
+        camera_enabled=not camera_enabled
+        restart_camera()
+        if not camera_enabled and not status.startswith("Camera unavailable"):
+            status="Camera off. Keyboard controls available."
 
-    while running:
-        clock.tick(30)
-        previous = buttons[:]
-        buttons.clear()
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE: match = None
-                elif event.key == pygame.K_c: toggle_camera()
-                elif event.key == pygame.K_SPACE: shoot()
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for rect, action in previous:
-                    if rect.collidepoint(event.pos):
-                        action()
-                        break
+    def select_game(value):
+        nonlocal game
+        game=value
+        if camera: restart_camera()
+
+    def select_mode(value):
+        nonlocal mode
+        mode=value
+        if camera: restart_camera()
+
+    def start():
+        nonlocal match,paused,recorded,status
+        match=Session(game,mode,settings["rounds"],difficulty=settings["difficulty"])
+        paused=False;recorded=False
+        aim[:]=[.5,.5];power[:]=[SPORTS[game].target_power]*2
+        for m in motions: m.reset()
+        status=SPORTS[game].gesture
+
+    def shoot(slot=0):
+        if match and not paused and not match.finished:
+            player=slot if match.mode=="split" else match.turn
+            if mode=="cpu" and player==1: return
+            control=slot if mode=="split" else 0
+            if match.launch(player,aim[control],power[control]):
+                motions[control].reset()
+
+    def calibrate():
+        nonlocal status
         if camera:
-            try:
-                poses = camera.read()
-                pose = poses[0] if poses else None
-                if pose and match and not match.finished:
-                    aim = max(0, min(1, pose.wrist_x))
-                    fired = gesture.update(pose.y, pose.wrist_y, time.monotonic())
-                    if gesture.peak:
-                        power = min(1, gesture.peak * 2.3)
-                    if fired is not None:
-                        power = fired
-                        shoot()
-                elif not pose:
-                    gesture.reset()
-            except Exception as exc:
-                camera.close()
-                camera, pose, message = None, None, f'Camera disconnected: {exc}'
-        elif match and not match.finished:
-            keys = pygame.key.get_pressed()
-            aim = max(0, min(1, aim + (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * .02))
-            power = max(.1, min(1, power + (keys[pygame.K_UP] - keys[pygame.K_DOWN]) * .02))
-        screen.fill((11, 21, 35))
-        text('ARGUS PLAY', 42, 25, blue)
-        text('C: camera    Esc: menu', 710, 27, muted)
-        pygame.draw.line(screen, (40, 61, 82), (40, 76), (960, 76), 2)
-        if match is None:
-            text('Move. Aim. Play.', 50, 105, big=True)
-            text('Select sport', 50, 220)
-            recent = read_history()[-1:]
-            if recent:
-                text(f'Last match: {recent[0]["game"].title()} {recent[0]["scores"]}', 50, 180, muted)
-            for i, name in enumerate(('bowling', 'golf', 'tennis')):
-                def select_game(n=name):
-                    nonlocal game
-                    game = n
-                button(name.title(), (50 + i * 230, 270, 210, 58), select_game, game == name)
-            text('Players', 50, 370)
-            for i in (1, 2):
-                def select_players(n=i):
-                    nonlocal players
-                    players = n
-                button(f'{i} Player' + ('s' if i == 2 else ''), (50 + (i-1)*230, 420, 210, 58), select_players, players == i)
-            button('Start', (50, 535, 210, 58), start, True)
-            button('Toggle camera', (280, 535, 230, 58), toggle_camera)
-            text(message[:70], 50, 620, muted)
-        else:
-            text(game.title(), 50, 100, big=True)
-            for i, score in enumerate(match.scores):
-                text(f'Player {i+1}: {score}', 55 + i*245, 175, blue if i == match.turn else muted)
-            text(f'Round {min(match.rounds+1, 5)} / 5', 780, 175, muted)
-            pygame.draw.rect(screen, (28, 46, 66), (42, 232, 916, 310), border_radius=18)
-            if game == 'bowling':
-                pygame.draw.polygon(screen, (89, 78, 69), [(420, 242), (580, 242), (845, 527), (155, 527)])
-                for x in range(460, 541, 20): pygame.draw.circle(screen, white, (x, 272), 7)
-                pygame.draw.circle(screen, blue, (int(155 + 690*aim), 505), 17)
-            elif game == 'golf':
-                pygame.draw.ellipse(screen, (39, 115, 87), (110, 265, 780, 245))
-                for radius in (95, 60, 25): pygame.draw.circle(screen, white, (500, 380), radius, 2)
-                pygame.draw.circle(screen, blue, (int(110 + 780*aim), 476), 15)
-            else:
-                pygame.draw.rect(screen, (35, 103, 137), (120, 255, 760, 270))
-                pygame.draw.rect(screen, white, (120, 255, 760, 270), 3)
-                pygame.draw.line(screen, white, (500, 255), (500, 525), 3)
-                pygame.draw.circle(screen, blue, (int(120 + 760*aim), 485), 16)
-            text(f'Aim {int(aim*100)}%     Power {int(power*100)}%', 50, 560)
-            if match.finished:
-                result = 'Draw!' if match.winner == -1 else f'Player {match.winner+1} wins!'
-                text(result, 50, 610, blue)
-                button('Play again', (770, 598, 190, 55), start, True)
-            else:
-                text(f'Player {match.turn+1}: raise then lower hand, or press Space', 50, 609, muted)
-                button('Shoot', (795, 590, 165, 60), shoot, True)
-            text('Tracking' if pose else message[:32], 640, 105, muted)
-        pygame.display.flip()
-    if camera: camera.close()
-    pygame.quit()
+            poses=camera.read()
+            for pose in poses:
+                motions[pose.slot].neutral=pose.wrist_x-pose.x
+                motions[pose.slot].reset()
+            status="Calibration saved for this session" if poses else "No visible player to calibrate"
+        else: status="Enable camera first"
 
-if __name__ == '__main__':
+    def show_page(name):
+        nonlocal page
+        page=name
+
+    try:
+        while running and (max_frames is None or frames<max_frames):
+            frames+=1
+            dt=min(.1,clock.tick(60)/1000)
+            previous=buttons[:];buttons.clear()
+            for event in pg.event.get():
+                if event.type==pg.QUIT: running=False
+                elif event.type==pg.KEYDOWN:
+                    if event.key==pg.K_ESCAPE:
+                        match=None;paused=False;page="games"
+                        for m in motions: m.reset()
+                    elif event.key==pg.K_F11: set_setting("fullscreen",not settings["fullscreen"])
+                    elif event.key==pg.K_c: toggle_camera()
+                    elif event.key==pg.K_p and match: paused=not paused
+                    elif event.key==pg.K_SPACE: shoot(0)
+                    elif event.key==pg.K_RETURN and mode=="split": shoot(1)
+                    elif event.key==pg.K_k: calibrate()
+                elif event.type==pg.MOUSEBUTTONDOWN and event.button==1:
+                    for rect,action in reversed(previous):
+                        if rect.collidepoint(event.pos):
+                            action();break
+            if not running: break
+            if camera:
+                try:
+                    poses=camera.read()
+                    visible={p.slot for p in poses}
+                    for slot in range(2):
+                        if slot not in visible: motions[slot].reset()
+                    if match and not paused and not match.finished:
+                        for p in poses:
+                            slot=p.slot
+                            player=slot if mode=="split" else match.turn
+                            if player in match.shots or (mode=="cpu" and player==1):
+                                motions[slot].reset();continue
+                            a,fired=motions[slot].update(p.wrist_x-p.x,p.wrist_y-p.y,time.monotonic(),SPORTS[game].kind,p.scale)
+                            aim[slot]=a
+                            if fired is not None:
+                                power[slot]=fired
+                                shoot(slot)
+                except Exception as exc:
+                    camera.close();camera=None;camera_enabled=False;visible=set()
+                    status=f"Camera stopped: {exc}"
+            if match and not paused and not match.finished:
+                keys=pg.key.get_pressed()
+                if not camera:
+                    for i,controls in enumerate(((pg.K_LEFT,pg.K_RIGHT,pg.K_DOWN,pg.K_UP),(pg.K_a,pg.K_d,pg.K_s,pg.K_w))):
+                        l,r,d,u=controls
+                        aim[i]=clamp(aim[i]+(int(keys[r])-int(keys[l]))*dt*.65)
+                        power[i]=clamp(power[i]+(int(keys[u])-int(keys[d]))*dt*.65,.05,1)
+                match.update(dt)
+            if match and match.finished and not recorded:
+                recorded=True
+                try: save_match(game,match.scores);recent=read_history()
+                except OSError: status="Could not save scores"
+            window.fill(BG)
+            say("ARGUS PLAY",30,20,32)
+            say("F11 Fullscreen  |  C Camera  |  Esc Menu",720,32,16,MUTED)
+            pg.draw.line(window,(43,68,87),(30,76),(1170,76),2)
+            if match is None:
+                for i,(title,name) in enumerate((("Sports","games"),("Settings","settings"),("Statistics","stats"))):
+                    button(title,(30+i*150,90,140,43),lambda n=name:show_page(n),page==name)
+                if page=="games":
+                    say("Choose your sport",30,151,32)
+                    for i,(name,spec) in enumerate(SPORTS.items()):
+                        col,row=i%5,i//5
+                        bx=30+col*230;by=205+row*102
+                        button(spec.name,(bx,by,215,90),lambda n=name:select_game(n),game==name)
+                        pg.draw.rect(window,spec.palette,(bx+12,by+68,191,5),border_radius=2)
+                    say("Game mode",30,418,24)
+                    for i,(key,label) in enumerate(MODES.items()):
+                        button(label,(30+i*190,456,180,48),lambda n=key:select_mode(n),mode==key)
+                    button("Start game",(30,530,220,60),start,True)
+                    button("Toggle camera",(270,530,205,60),toggle_camera)
+                    button("Calibrate",(490,530,155,60),calibrate)
+                    say(SPORTS[game].gesture,30,610,20,MUTED)
+                    if mode=="split": say("Stand in separate camera halves; keyboard: arrows/Space and WASD/Enter.",30,646,16,MUTED)
+                elif page=="settings":
+                    say("Settings",30,155,32)
+                    options=[("Fullscreen","fullscreen",not settings["fullscreen"]),("Hand: "+("Left" if settings["left"] else "Right"),"left",not settings["left"]),("Camera "+str(settings["camera"]),"camera",(settings["camera"]+1)%5),("Rounds "+str(settings["rounds"]),"rounds",{3:5,5:10,10:3}[settings["rounds"]]),("CPU "+settings["difficulty"],"difficulty",{"easy":"normal","normal":"hard","hard":"easy"}[settings["difficulty"]])]
+                    for i,(label,key,value) in enumerate(options):
+                        button(label,(30,215+i*68,320,54),lambda k=key,v=value:set_setting(k,v))
+                    button("Camera on/off",(420,215,200,54),toggle_camera)
+                    button("Calibrate",(420,283,200,54),calibrate)
+                else:
+                    say("Match history",30,150,32)
+                    for i,item in enumerate(reversed(recent[-12:])):
+                        if isinstance(item,dict):
+                            say(str(item.get("game","")).title()+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
+                    if not recent:say("Complete a match to see results.",30,220,20,MUTED)
+                if camera and camera.last_frame is not None:
+                    frame=camera.last_frame
+                    rgb=frame[:,:,::-1].copy()
+                    preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
+                    if page!="games":
+                        window.blit(pg.transform.smoothscale(preview,(400,300)),(750,215))
+                    else:
+                        window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,520))
+                say(status[:100],30,713,16,MUTED)
+            else:
+                say(SPORTS[game].name,30,93,48)
+                say("Paused" if paused else ("Match complete" if match.finished else MODES[mode]),30,151,20,MUTED)
+                for i,score in enumerate(match.scores):
+                    name="CPU" if mode=="cpu" and i==1 else f"P{i+1}"
+                    say(f"{name}  {score} pts  /  {match.attempts[i]} shots",30+i*285,187,20,WHITE if i==match.turn or mode=="split" else MUTED)
+                slots=2 if mode=="split" else 1
+                for i in range(slots):
+                    player=i if slots==2 else match.turn
+                    rect=(30+i*575,230,560 if slots==2 else 1140,350)
+                    draw_arena(pg,window,rect,game,match.target(player),aim[i],match.shots.get(player),match.clock)
+                    if slots==2:say(f"Player {i+1}",rect[0]+12,rect[1]+12,20)
+                    say(f"Aim {aim[i]*100:.0f}%  |  Power {power[i]*100:.0f}% ",rect[0],590,20)
+                    pg.draw.rect(window,PANEL,(rect[0],625,220,10),border_radius=4)
+                    pg.draw.rect(window,ACCENT,(rect[0],625,int(220*power[i]),10),border_radius=4)
+                    if SPORTS[game].kind in ("court","ring"):
+                        say(f"Timing {timing_quality(game,match.clock)*100:.0f}%",rect[0]+240,590,16,MUTED)
+                    if not match.finished:button("Shoot",(rect[0]+rect[2]-120,623,110,48),lambda n=i:shoot(n),True)
+                if match.finished:
+                    result="Draw" if len(match.winner)>1 else f"Player {match.winner[0]+1} wins"
+                    say(result,30,657,32)
+                    button("Play again",(980,660,190,48),start,True)
+                else:
+                    say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
+                    say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
+                say(status[:85],30,715,16,MUTED)
+            pg.display.flip()
+    finally:
+        if camera: camera.close()
+        pg.quit()
+
+if __name__=="__main__":
     main()
