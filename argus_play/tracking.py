@@ -11,9 +11,15 @@ class PlayerPose:
     visible: bool = True
     scale: float = .25
     slot: int = 0
+    aspect: float = 1.
+    confidence: float = 1.
+
+    @property
+    def relative(self):
+        return (self.wrist_x-self.x)*self.aspect,self.wrist_y-self.y
 
 class CameraTracker:
-    def __init__(self,index=0,split=False,left=False,foot=False):
+    def __init__(self,index=0,split=False,left=False,foot=False,quality="balanced"):
         import cv2
         import mediapipe as mp
         self.cv2=cv2
@@ -29,8 +35,11 @@ class CameraTracker:
         except Exception:
             self.close()
             raise
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH,640)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,480)
+        width,height=(480,360) if quality=="fast" else (640,480)
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH,width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,height)
+        self.cap.set(cv2.CAP_PROP_FPS,30)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE,1)
         self.split,self.left,self.foot=split,left,foot
         self.last_frame=None
         self.last_seen=0.
@@ -44,6 +53,7 @@ class CameraTracker:
                 raise RuntimeError("Camera stopped responding")
             return []
         self.failures=0
+        self.last_capture=time.monotonic()
         frame=self.cv2.flip(frame,1)
         width=frame.shape[1]
         poses=[]
@@ -51,7 +61,10 @@ class CameraTracker:
             start=slot*width//len(self.models)
             end=(slot+1)*width//len(self.models)
             crop=frame[:,start:end].copy()
-            rgb=self.cv2.cvtColor(crop,self.cv2.COLOR_BGR2RGB)
+            aspect=crop.shape[1]/max(1,crop.shape[0])
+            # Infer on unmirrored pixels, then map coordinates to the mirrored preview.
+            model_image=self.cv2.flip(crop,1)
+            rgb=self.cv2.cvtColor(model_image,self.cv2.COLOR_BGR2RGB)
             result=model.process(rgb)
             if not result.pose_landmarks:
                 continue
@@ -59,12 +72,13 @@ class CameraTracker:
             side=11 if self.left else 12
             shoulder=lm[(25 if self.left else 26) if self.foot else side]
             wrist=lm[27 if self.left else 28] if self.foot else lm[15 if self.left else 16]
-            if min(shoulder.visibility,wrist.visibility)<.5:
+            confidence=min(shoulder.visibility,wrist.visibility)
+            if confidence<.6:
                 continue
-            scale=max(.1,abs(lm[11].x-lm[12].x),abs(lm[23].y-lm[11].y))
-            poses.append(PlayerPose(shoulder.x,shoulder.y,wrist.x,wrist.y,True,scale,slot))
-            self.mp.solutions.drawing_utils.draw_landmarks(crop,result.pose_landmarks,self.mp.solutions.pose.POSE_CONNECTIONS)
-            frame[:,start:end]=crop
+            scale=max(.12,abs(lm[11].x-lm[12].x)*aspect,abs(lm[23].y-lm[11].y))
+            poses.append(PlayerPose(1-shoulder.x,shoulder.y,1-wrist.x,wrist.y,True,scale,slot,aspect,confidence))
+            self.mp.solutions.drawing_utils.draw_landmarks(model_image,result.pose_landmarks,self.mp.solutions.pose.POSE_CONNECTIONS)
+            frame[:,start:end]=self.cv2.flip(model_image,1)
         self.last_frame=frame
         if poses:
             self.last_seen=time.monotonic()
