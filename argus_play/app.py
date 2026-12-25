@@ -7,6 +7,7 @@ from argus_play.render import draw_arena
 from argus_play.settings import load_settings,save_settings
 from argus_play.history import save_match,read_history
 from argus_play.effects import Effects
+from argus_play.tournament import Cup
 
 W,H=1200,760
 BG=(12,23,37)
@@ -29,6 +30,7 @@ def main(max_frames=None):
     status="Camera off. Use keyboard or click Shoot."
     motions=[Motion(),Motion()];aim=[.5,.5];power=[.7,.7]
     camera_enabled=False
+    cup=None
     visible=set()
     paused=False;page="games";buttons=[];frames=0;recorded=False
     recent=read_history()
@@ -87,12 +89,28 @@ def main(max_frames=None):
         if camera: restart_camera()
 
     def start():
-        nonlocal match,paused,recorded,status
+        nonlocal match,paused,recorded,status,game
+        if cup and not cup.finished:
+            game=cup.current
+            if camera: restart_camera()
         match=Session(game,mode,settings["rounds"],difficulty=settings["difficulty"])
         paused=False;recorded=False
         aim[:]=[.5,.5];power[:]=[SPORTS[game].target_power]*2
         for m in motions: m.reset()
         status=SPORTS[game].gesture
+
+    def start_cup():
+        nonlocal cup,mode
+        mode="duo"
+        cup=Cup()
+        start()
+
+    def next_cup():
+        nonlocal cup,match
+        if cup.finished:
+            cup=None;match=None
+        else:
+            start()
 
     def shoot(slot=0):
         if match and not paused and not match.finished:
@@ -126,7 +144,7 @@ def main(max_frames=None):
                 if event.type==pg.QUIT: running=False
                 elif event.type==pg.KEYDOWN:
                     if event.key==pg.K_ESCAPE:
-                        match=None;paused=False;page="games"
+                        match=None;paused=False;page="games";cup=None
                         for m in motions: m.reset()
                     elif event.key==pg.K_F11: set_setting("fullscreen",not settings["fullscreen"])
                     elif event.key==pg.K_c: toggle_camera()
@@ -171,6 +189,7 @@ def main(max_frames=None):
                 if before!=match.attempts and settings["sound"]: effects.play("score")
             if match and match.finished and not recorded:
                 recorded=True
+                if cup: cup.award(match.scores,match.rounds)
                 if settings["sound"]: effects.play("win")
                 try: save_match(game,match.scores);recent=read_history()
                 except OSError: status="Could not save scores"
@@ -194,6 +213,7 @@ def main(max_frames=None):
                     button("Start game",(30,530,220,60),start,True)
                     button("Toggle camera",(270,530,205,60),toggle_camera)
                     button("Calibrate",(490,530,155,60),calibrate)
+                    button("Sports Cup",(665,530,190,60),start_cup)
                     say(SPORTS[game].gesture,30,610,20,MUTED)
                     if mode=="split": say("Stand in separate camera halves; keyboard: arrows/Space and WASD/Enter.",30,646,16,MUTED)
                 elif page=="settings":
@@ -221,6 +241,7 @@ def main(max_frames=None):
             else:
                 say(SPORTS[game].name,30,93,48)
                 say("Paused" if paused else ("Match complete" if match.finished else MODES[mode]),30,151,20,MUTED)
+                if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,151,20,MUTED)
                 for i,score in enumerate(match.scores):
                     name="CPU" if mode=="cpu" and i==1 else f"P{i+1}"
                     say(f"{name}  {score} pts  /  {match.attempts[i]} shots",30+i*285,187,20,WHITE if i==match.turn or mode=="split" else MUTED)
@@ -239,7 +260,10 @@ def main(max_frames=None):
                 if match.finished:
                     result="Draw" if len(match.winner)>1 else f"Player {match.winner[0]+1} wins"
                     say(result,30,657,32)
-                    button("Play again",(980,660,190,48),start,True)
+                    if cup:
+                        if cup.finished: say(f"Cup totals {cup.totals}",450,660,24)
+                        button("Finish cup" if cup.finished else "Next sport",(980,660,190,48),next_cup,True)
+                    else: button("Play again",(980,660,190,48),start,True)
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,670,20,MUTED)
                     say("P pause  |  K calibrate  |  Space shoot",650,715,16,MUTED)
