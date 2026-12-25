@@ -20,3 +20,6 @@ Run BUILD.bat on Windows, or inspect the Windows tests and build workflow. The a
 
 ## Limits
 This is a perspective-rendered arcade, not a full 3D engine or regulation simulation. Camera tracking uses local pose estimates and fixed zones, not persistent person identity. Real webcam accuracy varies and cannot be verified without a physical camera. No footage is stored or transmitted.
+
+## Smoother camera tracking (v0.2.1)
+Open Settings and choose Balanced for the higher-accuracy single-player model, or Fast if camera FPS is low. Split-screen uses the lightweight model. Start with Normal sensitivity, use Low for excessive triggers or High for missed gestures. Turn camera on and stand where your upper body (or entire leg for football) is visible. Hold a relaxed neutral pose and press K; stay still until calibration completes. The Settings preview displays tracking FPS and frame age. Brief loss of a player holds the last aim and cancels any incomplete gesture; stale frames never trigger a shot. A new gesture is required after tracking returns.

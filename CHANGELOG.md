@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.1 — Motion stability
+
+- Adaptive landmark smoothing, body-scale normalization and outlier rejection.
+- Debounced gestures, cooldown, timestamp validation and tracking-loss cancellation.
+- Capture and inference on a background worker; gameplay consumes only fresh, unique packets. Cached preview images reduce rendering work.
+- More accurate balanced single-person pose model, lightweight Fast setting, improved mirrored handedness, confidence gating and split-zone aspect correction.
+- Multi-frame neutral calibration, sensitivity controls, camera FPS and processing-age display.
+- Regression tests cover camera rates from 10 to 60 FPS, landmark spikes, calibration, repeated/stale packets and cleanup.
+
+Real webcam performance depends on hardware and room conditions; software tests use synthetic inputs.
+
 ## v0.2.0 — Expanded Sports Arena
 
 1. Projectile physics and debounced gesture framework.

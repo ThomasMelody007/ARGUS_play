@@ -1,6 +1,6 @@
 [project]
 name = "argus-play"
-version = "0.2.0"
+version = "0.2.1"
 description = "Original webcam controlled local sports games"
 requires-python = ">=3.10"
 dependencies = ["pygame>=2.5,<3", "opencv-python>=4.8,<5", "mediapipe>=0.10.14,<0.10.22", "numpy>=1.26,<3"]
