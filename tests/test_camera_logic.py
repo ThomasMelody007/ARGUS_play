@@ -46,3 +46,15 @@ class CameraLogicTests(unittest.TestCase):
         self.assertIs(select_hand(right,True),left)
         self.assertIs(select_hand(right,False),right)
         self.assertIsNone(select_hand(left,False))
+
+    def test_detail_split_requests_full_models(self):
+        import sys
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        cv=Mock();cv.VideoCapture.return_value.isOpened.return_value=True
+        mp=Mock()
+        with patch.dict(sys.modules,{"cv2":cv,"mediapipe":mp}):
+            tracker=CameraTracker(split=True,quality="detail")
+            self.assertEqual(mp.solutions.pose.Pose.call_count,2)
+            self.assertEqual(mp.solutions.pose.Pose.call_args.kwargs["model_complexity"],1)
+            tracker.close()

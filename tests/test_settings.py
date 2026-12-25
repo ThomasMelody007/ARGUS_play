@@ -20,3 +20,9 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(player_left(settings,0))
         self.assertFalse(player_left(settings,1))
         self.assertTrue(player_left(settings,2))
+
+    def test_detail_camera_quality_persists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/"settings.json"
+            p.write_text(json.dumps({"camera_quality":"detail"}))
+            self.assertEqual(load_settings(p)["camera_quality"],"detail")

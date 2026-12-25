@@ -41,11 +41,11 @@ class CameraTracker:
         self.models=[]
         try:
             for _ in range(2 if split else 1):
-                self.models.append(mp.solutions.pose.Pose(model_complexity=0 if split or quality=="fast" else 1,min_detection_confidence=.60,min_tracking_confidence=.55))
+                self.models.append(mp.solutions.pose.Pose(model_complexity=0 if quality=="fast" or (split and quality!="detail") else 1,min_detection_confidence=.60,min_tracking_confidence=.55))
         except Exception:
             self.close()
             raise
-        width,height=(480,360) if quality=="fast" else (640,480)
+        width,height={"fast":(480,360),"balanced":(640,480),"detail":(960,720)}.get(quality,(640,480))
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH,width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,height)
         self.cap.set(cv2.CAP_PROP_FPS,30)

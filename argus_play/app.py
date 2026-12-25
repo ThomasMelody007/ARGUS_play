@@ -394,7 +394,7 @@ def main(max_frames=None):
                         button(label,(30,215+i*68,320,54),lambda k=key,v=value:set_setting(k,v))
                     button("Camera on/off",(420,215,200,54),toggle_camera)
                     button("Calibrate",(420,283,200,54),calibrate)
-                    button("Camera: "+settings["camera_quality"],(420,351,235,54),lambda:set_setting("camera_quality","fast" if settings["camera_quality"]=="balanced" else "balanced"))
+                    button("Camera: "+settings["camera_quality"],(420,351,235,54),lambda:set_setting("camera_quality",{"balanced":"detail","detail":"fast","fast":"balanced"}[settings["camera_quality"]]))
                     button("Sensitivity: "+settings["sensitivity"],(420,419,235,54),lambda:set_setting("sensitivity",{"low":"normal","normal":"high","high":"low"}[settings["sensitivity"]]))
                     if camera and packet:
                         say(f"{packet.fps:.0f} FPS | {len(visible)} tracked",750,530,20,MUTED)
@@ -470,7 +470,7 @@ def main(max_frames=None):
                     say(f"{match.time_left:04.1f}s  |  Best streak {match.best_streaks[0]}",700,142,24,WHITE)
                     pg.draw.rect(window,PANEL,(700,177,460,6),border_radius=3)
                     pg.draw.rect(window,ACCENT,(700,177,int(460*match.time_left/match.challenge_duration),6),border_radius=3)
-                elif not match.finished and mode!="split":
+                elif not match.finished and mode!="split" and not cup:
                     say(f"Up next: {name_for(settings['names'],match.turn,mode)}",700,151,20,WHITE)
                 if cup: say(f"Cup {min(cup.index+1,len(cup.sports))}/{len(cup.sports)} | Total {cup.totals}",650,151,20,MUTED)
                 for i,score in enumerate(match.scores):
