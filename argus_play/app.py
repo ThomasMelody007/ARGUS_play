@@ -528,7 +528,10 @@ def main(max_frames=None):
 
 if __name__=="__main__":
     import os,sys
-    if "--pose-smoke-test" in sys.argv:
+    if "--motion-smoke-test" in sys.argv:
+        from argus_play.smoke import run_motion_smoke
+        assert run_motion_smoke()==30
+    elif "--pose-smoke-test" in sys.argv:
         import cv2
         import mediapipe as mp
         import numpy as np
