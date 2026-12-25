@@ -8,6 +8,7 @@ from argus_play.settings import load_settings,save_settings
 from argus_play.history import save_match,read_history
 from argus_play.effects import Effects
 from argus_play.tournament import Cup
+from argus_play.statistics import summarize
 
 W,H=1200,760
 BG=(12,23,37)
@@ -225,6 +226,14 @@ def main(max_frames=None):
                     button("Calibrate",(420,283,200,54),calibrate)
                 else:
                     say("Match history",30,150,32)
+                    summary=summarize(recent)
+                    say(f"Completed matches: {summary['matches']}",630,150,24)
+                    say("Personal bests",630,190,24)
+                    for i,(sport,score) in enumerate(summary["best"].items()):
+                        say(f"{sport.title()}  {score}",630,225+i*29,20,MUTED)
+                    say("Achievements",630,535,24)
+                    for i,a in enumerate(summary["achievements"]):
+                        say(a,630,570+i*28,20,MUTED)
                     for i,item in enumerate(reversed(recent[-12:])):
                         if isinstance(item,dict):
                             say(str(item.get("game","")).title()+"   "+str(item.get("scores",[])),30,205+i*36,20,MUTED)
@@ -233,9 +242,9 @@ def main(max_frames=None):
                     frame=camera.last_frame
                     rgb=frame[:,:,::-1].copy()
                     preview=pg.image.frombuffer(rgb.tobytes(),(frame.shape[1],frame.shape[0]),"RGB")
-                    if page!="games":
+                    if page=="settings":
                         window.blit(pg.transform.smoothscale(preview,(400,300)),(750,215))
-                    else:
+                    elif page=="games":
                         window.blit(pg.transform.smoothscale(preview,(160,120)),(1000,520))
                 say(status[:100],30,713,16,MUTED)
             else:
