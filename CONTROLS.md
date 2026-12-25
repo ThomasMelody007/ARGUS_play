@@ -11,3 +11,9 @@
 - Sensitivity: Low reduces accidental triggers; High makes smaller movements count; Normal is the default.
 - K calibrates from multiple samples. Stand still until confirmation. Recalibrate after switching camera, handedness, game or split mode.
 - If confidence is lost, the game retains the last aim but cancels the swing. Fresh tracking is needed for the next shot.
+
+### Learned Motion AI
+- Pick the sport and multiplayer mode first, then open Motion AI and select your player.
+- Enable the camera, record three complete gestures for the selected sport and hand. Start after the countdown and complete the movement within the recording window; keep the limb in view.
+- The game uses learned action recognition only when the selected profile has at least three examples and Learned AI is on. Clear examples to start over or switch the feature off.
+- In two-player simultaneous mode train each person in their assigned half; in turn-taking modes train each player individually in the camera view.

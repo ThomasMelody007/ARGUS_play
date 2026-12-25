@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.0 — Learnable Motion AI
+
+1. Local temporal action recognition from body-normalized joint trajectories with dynamic time warping.
+2. Motion AI screen: countdown, guided capture, three-example minimum, player-specific profiles and reset.
+3. Learned shot detection and power estimation for every sport; normal threshold controls remain available before training or when learned AI is disabled.
+4. Separate sport, handedness and player profiles; split and turn-based multiplayer routing.
+5. Reject still, incomplete, invalid and discontinuous demonstrations; clear partial recognition on tracking loss, turn changes and camera restart.
+6. Save only normalized movement templates locally; no camera footage or network services.
+7. Regression coverage for matched versus wrong-direction actions, idle motion, profile isolation, tracking loss and headless gameplay routing.
+
+Learned AI is a lightweight example-based classifier, not a general video understanding model. It needs three personal demonstrations per sport and player/hand. Real webcam accuracy has not been hardware-validated.
+
 ## v0.2.1 — Motion stability
 
 - Adaptive landmark smoothing, body-scale normalization and outlier rejection.

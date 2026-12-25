@@ -23,3 +23,10 @@ This is a perspective-rendered arcade, not a full 3D engine or regulation simula
 
 ## Smoother camera tracking (v0.2.1)
 Open Settings and choose Balanced for the higher-accuracy single-player model, or Fast if camera FPS is low. Split-screen uses the lightweight model. Start with Normal sensitivity, use Low for excessive triggers or High for missed gestures. Turn camera on and stand where your upper body (or entire leg for football) is visible. Hold a relaxed neutral pose and press K; stay still until calibration completes. The Settings preview displays tracking FPS and frame age. Brief loss of a player holds the last aim and cancels any incomplete gesture; stale frames never trigger a shot. A new gesture is required after tracking returns.
+
+## Learnable Motion AI (v0.3.0)
+- Choose a sport and player mode under Sports, open **Motion AI**, select the player, and enable the camera. In turn-based modes, the selected player stands alone in view; in simultaneous mode, stand in your assigned camera half.
+- Select **Record gesture**, wait for the two-second countdown, then perform one complete sport action during the two-second recording. Keep the relevant limb in view. Repeat at least three times, then return to Sports and play.
+- The game compares the live sequence of body-relative limb positions against your examples instead of firing on a single movement threshold. It estimates shot power from movement and tempo; aim remains body-relative.
+- Each player, sport and handedness has separate examples. Up to five recent recordings are kept per profile. Clear examples to retrain or switch Learned AI off to use the standard controls. Untrained profiles automatically use standard controls.
+- This is local example-based action recognition on MediaPipe landmarks, not a cloud video AI or a pretrained universal sports recognizer. Real camera performance still depends on visibility, lighting and frame rate.
