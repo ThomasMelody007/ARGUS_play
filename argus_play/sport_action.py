@@ -40,6 +40,7 @@ class SportAction:
     started: float=0.
     path: float=0.
     extreme: float=0.
+    signed_peak: float=0.
     last_release: float=-100.
     pending: tuple|None=None
     locked_aim: float=.5
@@ -47,7 +48,7 @@ class SportAction:
     def reset(self):
         self.phase="Find a steady stance"; self.confidence=self.progress=0.
         self.points.clear();self.last=None;self.stamp=-100.
-        self.ready_since=None;self.start=None;self.path=self.extreme=0.;self.pending=None
+        self.ready_since=None;self.start=None;self.path=self.extreme=self.signed_peak=0.;self.pending=None
 
     def update(self,sport,pose,now,aim=.5,sensitivity=1.):
         v=vector(pose)
@@ -95,6 +96,7 @@ class SportAction:
         elif axis=="arc": travel=hypot(x,min(0,y))
         else: travel=max(abs(x),-z,abs(y)*.7)
         self.extreme=max(self.extreme,travel)
+        if abs(x)>abs(self.signed_peak):self.signed_peak=x
         elapsed=now-self.started
         self.progress=clamp(self.extreme/min_travel)
         self.confidence=clamp(self.progress*min(1.,elapsed/min_time))
@@ -102,7 +104,10 @@ class SportAction:
             self.reset();return None
         # An actual directed movement, not a single landmark jump or idle wobble.
         enough=self.extreme>=min_travel and self.path>=min_travel*.8 and elapsed>=min_time and len(self.points)>=5
-        if enough and (travel>=min_travel*.85 or speed<.65):
+        if sport in ("golf","archery"):
+            # Separate the deliberate draw/back-swing from the release.
+            enough=enough and abs(self.signed_peak-x)>=min_travel*.65 and self.signed_peak*(x-self.signed_peak)<0
+        if enough and (sport in ("golf","archery") or travel>=min_travel*.85 or speed<.65):
             power=clamp(SPORTS[sport].target_power*(.43+.57*self.extreme/min_travel)*(.75+.25*clamp(self.path/max(.15,elapsed)/1.5)),.12,1.)
             self.last_release=now;self.reset();self.phase="Released";self.confidence=self.progress=1.
             return power

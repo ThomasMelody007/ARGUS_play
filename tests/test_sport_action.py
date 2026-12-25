@@ -10,10 +10,15 @@ class SportActionTests(unittest.TestCase):
             a.update(sport,pose(),i/fps)
         for i in range(1,int(fps*.6)+1):
             v=i/(fps*.6)*1.25
+            if sport in ("golf","archery"):v=1.5*(1-abs(2*i/(fps*.6)-1))
             p=pose(v,0) if axis=="side" else pose(0,-v)
             r=a.update(sport,p,.4+i/fps)
             if r is not None:hits.append(r)
         return hits
+    def test_backswing_does_not_fire(self):
+        a=SportAction()
+        for i in range(12):a.update("golf",pose(),i/30)
+        for i in range(1,15):self.assertIsNone(a.update("golf",pose(i*.08),.4+i/30))
     def test_side_sports_across_rates(self):
         for sport in ("golf","tennis","table tennis","archery","badminton","darts","boxing"):
             for fps in (15,30,60):
