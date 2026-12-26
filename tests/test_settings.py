@@ -26,3 +26,10 @@ class SettingsTests(unittest.TestCase):
             p=Path(folder)/"settings.json"
             p.write_text(json.dumps({"camera_quality":"detail"}))
             self.assertEqual(load_settings(p)["camera_quality"],"detail")
+
+    def test_graphics_preference(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"settings.json"
+            for value,expected in (("fast","fast"),("compatibility","compatibility"),("invalid","high")):
+                path.write_text(json.dumps({"graphics":value}))
+                self.assertEqual(load_settings(path)["graphics"],expected)
