@@ -24,3 +24,8 @@
 - Motion AI shows live rehearsal feedback. Learned AI overrides Smart Motion only for a trained player/sport/hand profile. Switch both off to use classic controls.
 - Choose individual hands on Players, and use Detail only if camera FPS remains adequate. Disable Game preview if rendering is slow.
 - Challenge: choose any sport, then select Challenge; accurate consecutive shots earn streak bonuses during a 45-second timer.
+
+### 3D graphics and cameras
+- V: switch Player and Broadcast views during a match. Bowling and golf follow the shot in Player view.
+- Settings → Graphics: High, Balanced or Fast for OpenGL 3D; Compatibility selects the legacy 2D renderer. If the OpenGL context cannot initialize, the interface indicates compatibility mode.
+- The motion/keyboard controls and all player modes are unchanged. Disable the webcam preview in Settings for a clearer arena view.

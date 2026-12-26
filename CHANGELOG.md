@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.0 — 3D Sports Arena
+
+1. Replaced the default 2D perspective drawing with a real OpenGL 3.3 renderer: world-space triangle meshes, perspective camera matrices, depth buffering, dynamic shadow maps, shader-based materials and high-quality multisampling.
+2. Original 3D venues for all ten sports: bowling hall with lanes/gutters/pin decks, golf range with shaped fairway/bunkers/trees, tennis court with net/fence, boxing ring with training bag, basketball arena with hoop/net, raised table tennis table, archery range, football pitch with goal/net/stands, badminton hall and darts lane.
+3. Three-dimensional sports equipment including surface panels, pin meshes, balls, rackets, golf club, boxing gloves, bow/arrow and target boards. Animated pin falls, equipment swings and power-dependent projectile paths.
+4. Player and broadcast camera angles (V); tracking cameras follow bowling and golf shots. Recently completed shots remain visible briefly without blocking the next turn.
+5. Larger gameplay viewport, separate simultaneous 3D views, live camera/motion HUD and original scoring/AI systems retained. Basketball and darts aim targets now match their fixed center equipment.
+6. High, Balanced and Fast 3D graphics settings; compatibility renderer is explicitly labeled if OpenGL 3.3 is unavailable. Cached idle frames, batched static meshes, bounded framebuffer caches and render resolution scaling.
+7. Windows packaging collects OpenGL libraries and verifies the packaged renderer where an OpenGL context exists. Linux Mesa job requires actual successful render smoke tests across all ten sports and both camera angles.
+8. Geometry, GPU framebuffer, desktop bridge, graphics preferences and visual shot hold regression tests.
+
+This is an original procedural 3D arcade presentation, not photorealistic or a full regulation sports simulator. Real-world GPU speed, driver compatibility and webcam accuracy still depend on hardware; hosted Windows runners may lack OpenGL 3.3 and therefore cannot verify actual Windows GPU frames.
+
 ## v0.4.0 — Motion and Arena Overhaul
 
 1. Smart Motion: sport-specific temporal gesture segmentation with steady setup, directional travel, release, cooldown and discontinuity cancellation, without personal training.

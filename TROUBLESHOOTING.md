@@ -7,3 +7,6 @@
 - Slow response: check camera FPS and frame age. Choose Fast or Balanced instead of Detail, disable Game preview, and close other camera apps. Resolution requests may not be honored by all devices.
 - One player missing in split mode: the missing slot can use keyboard aim/power while the other continues using camera tracking.
 - Installation fails: install Python 3.12, then rerun INSTALL.bat. Build fails: rerun INSTALL.bat, then BUILD.bat. Windows packages are also built by the GitHub Actions workflow.
+
+- If the game shows “3D unavailable · compatibility view,” update the GPU driver, select the dedicated graphics device for ARGUS Play in Windows graphics settings, and restart the app. OpenGL 3.3 is required for 3D. The compatibility renderer is not the new 3D experience.
+- If 3D feels slow, choose Balanced or Fast quality; these remain 3D while using a smaller render resolution and shadow map. Keep camera quality on Fast or Balanced if pose FPS is low.

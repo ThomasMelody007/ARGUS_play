@@ -1,5 +1,5 @@
 # ARGUS Play — Sports Arena
-Original Windows desktop motion-controlled sports arcade.
+Original Windows desktop motion-controlled sports arcade with real 3D venues and local camera AI.
 
 ## Play
 Choose bowling, golf, tennis, boxing, basketball, table tennis, archery, football, badminton or darts. Each is an arcade target or timed-shot challenge. Modes: solo, CPU, two players, four-player party, simultaneous two-player, unlimited practice, a 45-second Challenge and a ten-sport local Cup. Scores, achievements, names and settings are local.
@@ -19,7 +19,7 @@ Install Python 3.12, run INSTALL.bat, then RUN.bat. Existing clones can run UPDA
 Run BUILD.bat on Windows, or inspect the Windows tests and build workflow. The automated tests cover match rules, physics, gestures, synthetic tracking, settings, history, and headless menu/gameplay. CI also launches the packaged executable in smoke-test mode.
 
 ## Limits
-This is a perspective-rendered arcade, not a full 3D engine or regulation simulation. Camera tracking uses local pose estimates and fixed zones, not persistent person identity. Real webcam accuracy varies and cannot be verified without a physical camera. No footage is stored or transmitted.
+As of v0.5.0, the default is a real OpenGL 3D renderer. Gameplay remains arcade scoring rather than full regulation simulation. Camera tracking uses local pose estimates and fixed zones, not persistent person identity. Real webcam accuracy varies and cannot be verified without a physical camera. No footage is stored or transmitted.
 
 ## Smoother camera tracking (v0.2.1)
 Open Settings and choose Balanced for the higher-accuracy single-player model, or Fast if camera FPS is low. Split-screen uses the lightweight model. Start with Normal sensitivity, use Low for excessive triggers or High for missed gestures. Turn camera on and stand where your upper body (or entire leg for football) is visible. Hold a relaxed neutral pose and press K; stay still until calibration completes. The Settings preview displays tracking FPS and frame age. Brief loss of a player holds the last aim and cancels any incomplete gesture; stale frames never trigger a shot. A new gesture is required after tracking returns.
@@ -39,3 +39,10 @@ Open Settings and choose Balanced for the higher-accuracy single-player model, o
 - Challenge starts a 45-second solo score attack in the selected sport, with streak bonuses for accurate shots. Its personal bests are kept separate from ordinary match scores.
 - All ten sports have original equipment and arena visuals, guide dots, flight trails, shot/streak feedback and court timing indicators.
 - Windows CI replays 30 synthetic motion actions inside the packaged executable and verifies pose model initialization. Physical webcam validation remains necessary for claims about real-world tracking accuracy.
+
+## 3D Sports Arena (v0.5.0)
+- All ten sports now render real, lit 3D mesh environments, equipment and targets. Movements drive animated shots, with a ball-following camera in bowling and golf. Press V during a match to switch between Player and Broadcast camera views.
+- Settings → Graphics: High (native viewport, up to 4× MSAA and larger shadow map), Balanced (85% viewport), Fast (65% viewport), or Compatibility (legacy 2D). All of High, Balanced and Fast require OpenGL 3.3; the interface shows a visible compatibility label if the driver cannot create the required context.
+- Update via UPDATE.bat or download the newest complete Windows artifact; the graphics dependencies are included in the packaged application. Keep the extracted application directory together.
+- The game retains the ten sports, AI motion controls, learned profiles, split-screen and turn-based multiplayer, Cup and Challenge. The new original 3D visuals are procedurally modeled, not photorealistic/AAA production assets.
+- Real rendering is exercised with Mesa on Linux; Windows CI verifies the executable and checks 3D frames when a context is available. Physical webcam and target GPU performance are not verified by these tests.
