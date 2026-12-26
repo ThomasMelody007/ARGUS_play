@@ -20,3 +20,9 @@ class MeshTests(unittest.TestCase):
         p=m@np.array((0,0,0,1))
         self.assertGreater(p[3],0)
         self.assertAlmostEqual(p[0]/p[3],0,places=5)
+    def test_football_panels_on_sphere(self):
+        from argus_play.football_mesh import football_panels
+        pent,hexag=football_panels()
+        self.assertGreater(len(hexag.vertices),len(pent.vertices))
+        for mesh in (pent,hexag):
+            np.testing.assert_allclose(np.linalg.norm(mesh.vertices[:,:3],axis=1),.505,atol=1e-5)

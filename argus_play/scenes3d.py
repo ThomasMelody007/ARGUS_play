@@ -53,13 +53,28 @@ def floor(b,w,l,material,y=-.1):
     b.cube((0,y,-l/2),(w,.18,l),material)
 def stripe(b,x,z,w,l,material=WHITE,y=.008):
     b.cube((x,y,z),(w,.016,l),material)
+@lru_cache(maxsize=4)
+def foliage_mesh(seed):
+    v=sphere(18,12).vertices.copy()
+    n=v[:,3:]
+    # Deform the canopy without discontinuities at the UV seam.
+    radial=1+.10*np.sin(n[:,0]*13+seed)*np.cos(n[:,1]*11)*np.sin(n[:,2]*8+seed)
+    v[:,:3]*=radial[:,None]
+    return Mesh(v)
+
 def trees(b,positions):
     rng=Random(24)
     for x,z in positions:
-        h=rng.uniform(2.6,4.8)
-        b.cyl((x,h*.42,z),(.28,h*.84,.28),BARK)
-        for dx,dy,dz,sc in ((0,.74,0,1.7),(-.6,.67,0,1.25),(.6,.70,.3,1.35),(0,.95,-.1,1.25)):
-            b.ball((x+dx,h*dy,z+dz),(sc*1.5,sc*1.45,sc*1.5),rng.choice(LEAVES))
+        h=rng.uniform(2.8,5.4)
+        b.cyl((x,h*.38,z),(.32,h*.76,.32),BARK)
+        for j in range(5):
+            a=j*2.4+rng.uniform(-.35,.35)
+            dx,dz=cos(a)*h*.19,sin(a)*h*.19
+            y=h*rng.uniform(.57,.85)
+            b.line((x,h*.40,z),(x+dx,y,z+dz),.075,BARK)
+            sc=h*rng.uniform(.33,.45)
+            b.add(foliage_mesh(j%4),(x+dx,y,z+dz),(sc*1.4,sc*1.25,sc*1.4),rng.choice(LEAVES))
+        b.add(foliage_mesh(2),(x,h*.94,z),(h*.53,h*.54,h*.53),LEAVES[1])
 def hall(b,w,l,height=6):
     floor(b,w+12,l+15,mat(46,55,62,3),-.23)
     b.cube((0,height/2,-l-4),(w+12,height,.4),mat(42,59,67,3))

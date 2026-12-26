@@ -3,6 +3,7 @@ from math import sin,cos,pi
 import numpy as np
 from argus_play.scenes3d import Builder,mat,WHITE,STEEL,RED,GOLD,BLACK,NET,PIN,PIN_BAND,DART
 from argus_play.mesh3d import box,sphere,lathe,Mesh
+from argus_play.football_mesh import football_panels
 from argus_play.ballistics import PINS,knocked_pins
 from argus_play.arena import clamp,SPORTS
 
@@ -163,14 +164,16 @@ def dynamic_geometry(scene,target,aim,shot=None):
         b.ball((p[0],p[1],p[2]-.06),(size*.65,size*.65,size*.65),GOLD)
     else:
         if sport=="boxing":glove(b,p,size,material)
+        elif sport=="football":
+            b.ball(p,(size*.99,size*.99,size*.99),BLACK)
+            pent,hexag=football_panels()
+            spin=shot.fraction*10 if shot else .4
+            b.add(pent,p,(size,size,size),BLACK,(spin,0,.3))
+            b.add(hexag,p,(size,size,size),material,(spin,0,.3))
         else:b.ball(p,(size,size,size),material)
         if sport=="basketball":
             for angles in ((0,0,0),(pi/2,0,0),(0,0,pi/2)):
                 b.ring(p,(size*1.04,size*.34,size*1.04),mat(79,40,23,5),angles)
-        elif sport=="football":
-            for angle in range(0,360,72):
-                a=angle*pi/180
-                b.ball((p[0]+cos(a)*size*.39,p[1]+size*.17,p[2]+sin(a)*size*.39),(size*.26,size*.22,size*.26),BLACK)
         elif sport=="bowling":
             for dx,dy in ((-.048,.05),(.035,.063),(.005,-.025)):
                 b.ball((p[0]+dx,p[1]+dy,p[2]+size*.43),(.039,.039,.018),BLACK)
