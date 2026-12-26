@@ -4,7 +4,7 @@ import numpy as np
 from argus_play.scenes3d import Builder,mat,WHITE,STEEL,RED,GOLD,BLACK,NET,PIN,PIN_BAND,DART
 from argus_play.mesh3d import box,sphere,lathe,Mesh
 from argus_play.ballistics import PINS,knocked_pins
-from argus_play.arena import clamp
+from argus_play.arena import clamp,SPORTS
 
 BALLS={
  "bowling":(.23,mat(25,67,122,4,.22)),
@@ -23,14 +23,20 @@ def end_z(scene):return -scene.length*scene.target_depth
 
 def ball_position(scene,aim,shot=None):
     size,_=BALLS[scene.sport]
-    start_height={"table tennis":.88,"basketball":1.50,"archery":1.45,"darts":1.45,"boxing":1.35}.get(scene.sport,size/2+.015)
+    start_height={"table tennis":1.06,"tennis":.95,"badminton":1.18,"basketball":1.50,"archery":1.45,"darts":1.45,"boxing":1.35}.get(scene.sport,size/2+.015)
     if shot is None:return world_x(scene,aim)*.18,start_height,-.18
     t=shot.fraction
     x,_,height=shot.position
     y=start_height+(scene.target_height-start_height)*t
     flight={"golf":6.0,"basketball":3.0,"badminton":3.3,"football":1.9,"tennis":2.1,"table tennis":.9,"archery":.7,"darts":.45}.get(scene.sport,0.)
     y+=sin(pi*t)*flight*(.6+.55*shot.power)
-    return world_x(scene,x),max(size/2,y),-.18+(end_z(scene)+.18)*t
+    ideal=SPORTS[scene.sport].target_power
+    delta=shot.power-ideal
+    finish=end_z(scene)
+    if scene.sport in ("golf","tennis","table tennis","badminton","basketball","football"):
+        finish*=1+delta*.28
+    if scene.sport in ("archery","darts"):y+=delta*.6*t;finish+=.14
+    return world_x(scene,x),max(size/2,y),-.18+(finish+.18)*t
 
 def camera_pose(scene,shot):
     eye=np.array(scene.eye,dtype=float);focus=np.array(scene.focus,dtype=float)
@@ -78,6 +84,48 @@ def target_board(b,sport,x,z,height):
         for i,(r,m) in enumerate(((.80,mat(188,169,125,3)),(.74,WHITE),(.59,BLACK),(.46,mat(36,99,157)),(.32,RED),(.15,GOLD))):
             disk(b,(x,height,z+i*.012),r,m,.03)
 
+def glove(b,p,size,material):
+    x,y,z=p
+    b.ball((x,y,z),(size*1.08,size*.86,size*.90),material)
+    b.ball((x-size*.37,y-size*.13,z+size*.04),(size*.36,size*.49,size*.52),material)
+    b.cube((x,y-size*.34,z+size*.10),(size*.68,size*.24,size*.65),mat(35,38,47,5))
+    b.ring((x,y-size*.27,z),(size*.69,size*.06,size*.69),WHITE)
+
+def racket(b,x,y,z,sport):
+    w,h=(.38,.52) if sport=="badminton" else (.45,.57)
+    if sport=="table tennis":
+        b.cyl((x,y,z),(w,.035,w*1.15),RED,(pi/2,0,0))
+        b.line((x,y-.20,z),(x,y-.48,z),.045,mat(113,74,43,2));return
+    b.ring((x,y,z),(w,.10,h),mat(40,75,101,4),(pi/2,0,0))
+    for i in range(-3,4):
+        dx=i*w*.105
+        dy=(max(0,1-(dx/(w*.44))**2)**.5)*h*.43
+        b.line((x+dx,y-dy,z),(x+dx,y+dy,z),.007,WHITE)
+    for i in range(-4,5):
+        dy=i*h*.085
+        dx=(max(0,1-(dy/(h*.43))**2)**.5)*w*.43
+        b.line((x-dx,y+dy,z),(x+dx,y+dy,z),.007,WHITE)
+    b.line((x,y-h*.44,z),(x,y-h*.44-.44,z),.037,BLACK)
+
+def held_equipment(b,scene,aim,shot,p):
+    sport=scene.sport;t=shot.fraction if shot else 0.
+    swing=sin(min(1.,t*3.4)*pi) if shot else 0.
+    if sport=="golf" and t<.45:
+        x=world_x(scene,aim)*.18+.37-swing*.45;z=.10-swing*.28
+        b.ball((x,.075,z),(.29,.13,.16),STEEL)
+        b.line((x+.10,.11,z),(x+.60,1.16,z+.60),.024,STEEL)
+        b.line((x+.49,.87,z+.42),(x+.60,1.16,z+.60),.039,BLACK)
+    elif sport in ("tennis","table tennis","badminton") and t<.38:
+        racket(b,.95-swing*1.25,1.04+swing*.27,.25-swing*.6,sport)
+    elif sport=="archery" and t<.32:
+        x=.52;y=1.42;z=.10
+        pts=[(x,y+d,z+abs(d)**1.4*.22) for d in (-.75,-.52,-.26,0,.26,.52,.75)]
+        for a,c in zip(pts,pts[1:]):b.line(a,c,.035,mat(63,48,35,2))
+        b.line(pts[0],(x,y,z+.25*(1-swing)),.009,WHITE)
+        b.line((x,y,z+.25*(1-swing)),pts[-1],.009,WHITE)
+    elif sport=="boxing":
+        glove(b,(-.49,1.22,.20),.37,RED)
+
 def dynamic_geometry(scene,target,aim,shot=None):
     b=Builder();sport=scene.sport;tx=world_x(scene,target);z=end_z(scene)
     if sport=="bowling":
@@ -114,10 +162,11 @@ def dynamic_geometry(scene,target,aim,shot=None):
         b.add(lathe(((-.4,.18),(-.25,.32),(.2,.5),(.4,.57)),16),p,(size,size*2,size),WHITE,(pi/2,0,0))
         b.ball((p[0],p[1],p[2]-.06),(size*.65,size*.65,size*.65),GOLD)
     else:
-        b.ball(p,(size,size,size),material)
+        if sport=="boxing":glove(b,p,size,material)
+        else:b.ball(p,(size,size,size),material)
         if sport=="basketball":
             for angles in ((0,0,0),(pi/2,0,0),(0,0,pi/2)):
-                b.ring(p,(size*1.01,size*.16,size*1.01),mat(79,40,23,5),angles)
+                b.ring(p,(size*1.04,size*.34,size*1.04),mat(79,40,23,5),angles)
         elif sport=="football":
             for angle in range(0,360,72):
                 a=angle*pi/180
@@ -125,6 +174,7 @@ def dynamic_geometry(scene,target,aim,shot=None):
         elif sport=="bowling":
             for dx,dy in ((-.048,.05),(.035,.063),(.005,-.025)):
                 b.ball((p[0]+dx,p[1]+dy,p[2]+size*.43),(.039,.039,.018),BLACK)
+    held_equipment(b,scene,aim,shot,p)
     # Subtle physical aiming dots remain on the ground, not floating 2-D sprites.
     if shot is None and sport not in ("boxing","archery","darts"):
         for i in range(1,8):

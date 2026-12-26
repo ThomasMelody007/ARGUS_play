@@ -74,7 +74,7 @@ class Shot:
         return round(spec.points * accuracy * clamp(self.timing))
 
 def target_for(sport, round_index, player):
-    if sport == "bowling":
+    if sport in ("bowling","basketball","darts"):
         return .5
     return Random(f"{sport}:{round_index}").uniform(.25, .75)
 

@@ -205,7 +205,7 @@ def basketball_scene():
         b.line((.27*cos(a),3.05,z+.27*sin(a)),(.17*cos(a+.25),2.61,z+.17*sin(a+.25)),.012,NET)
     b.ring((0,2.61,z),(.38,.09,.38),NET)
     bleachers(b,w,l);bleachers(b,w,l,-1)
-    return Scene("basketball",w,l,True,(0,2.8,4.3),(0,1.75,-l*.58),50,b.batches(),.86,3.15)
+    return Scene("basketball",w,l,True,(0,2.8,4.3),(0,1.75,-l*.58),50,b.batches(),.86,2.67)
 
 def target_scene(sport):
     b=Builder()
