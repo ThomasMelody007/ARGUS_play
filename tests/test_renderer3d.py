@@ -1,11 +1,11 @@
 import unittest
 import numpy as np
 from argus_play.arena import SPORTS,Shot
-from argus_play.renderer3d import Renderer
+from argus_play.renderer3d import Renderer,OpenGLUnavailable
 class RendererTests(unittest.TestCase):
     def test_real_framebuffers(self):
         try:r=Renderer("fast")
-        except Exception as exc:self.skipTest("OpenGL context unavailable: "+str(exc))
+        except OpenGLUnavailable as exc:self.skipTest("OpenGL context unavailable: "+str(exc))
         try:
             hashes=set()
             for sport in SPORTS:
@@ -21,7 +21,7 @@ class RendererTests(unittest.TestCase):
         finally:r.close()
     def test_broadcast_and_player_views_differ(self):
         try:r=Renderer("fast")
-        except Exception as exc:self.skipTest("OpenGL context unavailable: "+str(exc))
+        except OpenGLUnavailable as exc:self.skipTest("OpenGL context unavailable: "+str(exc))
         try:
             self.assertNotEqual(r.render("golf",.5,.5,None,320,180),r.render("golf",.5,.5,None,320,180,"broadcast"))
         finally:r.close()

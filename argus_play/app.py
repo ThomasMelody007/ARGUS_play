@@ -537,7 +537,12 @@ def main(max_frames=None):
 
 if __name__=="__main__":
     import os,sys
-    if "--motion-smoke-test" in sys.argv:
+    if "--3d-smoke-test" in sys.argv:
+        from argus_play.renderer3d import OpenGLUnavailable
+        from argus_play.smoke3d import run_3d_smoke
+        try:assert run_3d_smoke()==20
+        except OpenGLUnavailable:sys.exit(77)
+    elif "--motion-smoke-test" in sys.argv:
         from argus_play.smoke import run_motion_smoke
         assert run_motion_smoke()==30
     elif "--pose-smoke-test" in sys.argv:

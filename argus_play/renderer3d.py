@@ -131,12 +131,16 @@ void main(){
 }
 """
 
+class OpenGLUnavailable(RuntimeError):
+    """The host cannot supply an OpenGL 3.3 context."""
+
 class Renderer:
     def __init__(self,quality="high",backend=None):
         import moderngl as gl
         self.gl=gl;self.quality=quality
         if backend is None and platform.startswith("linux"):backend="egl"
-        self.ctx=gl.create_standalone_context(require=330,**({"backend":backend} if backend else {}))
+        try:self.ctx=gl.create_standalone_context(require=330,**({"backend":backend} if backend else {}))
+        except Exception as exc:raise OpenGLUnavailable(str(exc)) from exc
         self.program=self.ctx.program(vertex_shader=VERTEX,fragment_shader=FRAGMENT)
         self.depth_program=self.ctx.program(vertex_shader=DEPTH_VERTEX,fragment_shader=DEPTH_FRAGMENT)
         self.sky_program=self.ctx.program(vertex_shader=SKY_VERTEX,fragment_shader=SKY_FRAGMENT)
