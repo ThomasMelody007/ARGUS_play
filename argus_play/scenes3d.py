@@ -16,11 +16,11 @@ class Material:
 
 def mat(r,g,b,pattern=0,roughness=.65):return Material((r/255,g/255,b/255),pattern,roughness)
 WHITE=mat(235,239,231,0,.45); STEEL=mat(134,151,158,4,.28); DARK=mat(32,43,48,5)
-GRASS=mat(65,118,55,1); DEEP_GRASS=mat(41,91,46,1); WOOD=mat(188,134,69,2,.32)
+GRASS=mat(65,118,55,1); DEEP_GRASS=mat(41,91,46,1); WOOD=mat(181,138,88,2,.25)
 CONCRETE=mat(120,131,136,3); BLUE=mat(30,83,114,3); NET=mat(202,211,207,0,.9)
 RED=mat(168,42,36,0,.45); GOLD=mat(232,173,50); BLACK=mat(25,29,31,5)
 LEAVES=(mat(38,88,43,6),mat(50,106,49,6),mat(73,123,52,6)); BARK=mat(91,65,44,2)
-FENCE=mat(54,73,79,4); LIGHT=mat(245,245,224,0,.2)
+FENCE=mat(54,73,79,4); LIGHT=mat(245,245,224,8,.2)
 PIN=lathe(((0,0),(0,.075),(.045,.092),(.12,.103),(.23,.087),(.31,.045),(.39,.034),(.45,.053),(.49,.047),(.51,0)),24)
 PIN_BAND=lathe(((.335,.046),(.355,.044)),24)
 DART=lathe(((-.5,0),(-.45,.035),(.20,.035),(.3,.085),(.38,.085),(.5,0)),16)
@@ -63,8 +63,15 @@ def trees(b,positions):
 def hall(b,w,l,height=6):
     floor(b,w+12,l+15,mat(46,55,62,3),-.23)
     b.cube((0,height/2,-l-4),(w+12,height,.4),mat(42,59,67,3))
+    b.cube((0,height+.12,-l/2),(w+12,.20,l+13),mat(55,66,74,9))
+    # Acoustic wall panels, base trim and warm architectural details.
+    for i in range(9):
+        xx=(i-4)*(w+10)/9
+        b.cube((xx,height*.64,-l-3.77),((w+10)/10,height*.46,.13),mat(49+i%2*6,66+i%2*5,73+i%2*4,3))
+    b.cube((0,.20,-l-3.74),(w+11,.16,.10),mat(92,113,119,4))
     for side in (-1,1):
         b.cube((side*(w/2+5),height/2,-l/2),( .35,height,l+13),mat(54,67,74,3))
+        b.cube((side*(w/2+4.78),height*.42,-l/2),(.09,.12,l+12),mat(117,126,119,4))
         for i in range(5):
             z=3-i*(l+5)/4
             b.cube((side*(w/2+4.8),height/2,z),(.28,height,.32),STEEL)
@@ -128,7 +135,7 @@ def golf_scene():
     for x,z,sx,sz in ((-8,-32,6,8),(8,-39,7,5),(-6,-16,4,5)):
         b.cyl((x,.005,z),(sx,.02,sz),mat(211,190,141,3))
     b.cube((0,.01,-.6),(3,.025,2.2),mat(71,133,53,1))
-    for x in (-.9,.9):b.ball((x,.10,-.3),(.22,.20,.22),WHITE)
+    for x in (-.9,.9):b.cube((x,.06,-.3),(.24,.12,.24),BLUE)
     return Scene("golf",w,l,False,(0,2.7,5.5),(0,1,-23),49,b.batches(),.85,.07)
 
 def court_scene(sport):

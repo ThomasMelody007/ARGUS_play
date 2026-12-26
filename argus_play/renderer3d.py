@@ -56,24 +56,41 @@ void main(){
  vec3 c=base_color;float detail=noise(world*18.);
  if(pattern==1){
   float mowing=mod(floor(world.z/2.7),2.0);
-  c*=.82+.18*mowing+.22*noise(world*4.)+.15*detail;
-  n=normalize(n+vec3(noise(world*70.)-.5,0,noise(world*67.+4.)-.5)*.20);
+  float broad=noise(world*.8),blade=noise(world*47.);
+  float aa=clamp(1.-length(fwidth(world))*24.,0.,1.);
+  c*=.89+.09*mowing+.16*broad+.075*detail+.08*(blade-.5)*aa;
+  n=normalize(n+vec3(noise(world*30.)-.5,0,noise(world*27.+4.)-.5)*.09*aa);
  }else if(pattern==2){
   float board=floor(world.x*8.);
-  float grain=noise(vec3(world.x*76.,world.y*11.,world.z*2.4));
-  float seam=smoothstep(.014,.06,fract(world.x*8.));
-  c*= (.80+.14*hash(vec3(board,0,0))+.19*grain)*(.75+.25*seam);
+  float grain=noise(vec3(world.x*38.,world.y*8.,world.z*1.7));
+  float offset=hash(vec3(board,3,0))*2.7;
+  float plank=floor((world.z+offset)/2.7);
+  float seam=smoothstep(.006,.035,fract(world.x*8.));
+  float endseam=smoothstep(.005,.025,fract((world.z+offset)/2.7));
+  c*= (.88+.09*hash(vec3(board,plank,0))+.13*grain)*(.87+.13*min(seam,endseam));
  }else if(pattern==3){c*=.87+.20*detail;}
  else if(pattern==4){c*=.92+.11*detail;}
  else if(pattern==5){c*=.90+.16*noise(world*58.);}
- else if(pattern==6){c*=.77+.37*noise(world*8.)+.12*detail;}
+ else if(pattern==6){c*=.76+.34*noise(world*5.)+.17*detail;}
+ else if(pattern==8){frag=vec4(min(vec3(1.),base_color*1.13),1.);return;}
  c=pow(max(c,vec3(0.)),vec3(2.2));
  float diffuse=max(dot(n,sun),0.);
  float sh=shadow(n);
+ if(indoor==1)sh=mix(.73,1.,sh);
  vec3 halfv=normalize(sun+v);
  float spec=pow(max(dot(n,halfv),0.),mix(110.,8.,roughness))*(1.-roughness)*.36*sh;
- vec3 ambient=indoor==1?vec3(.56,.61,.70):vec3(.40,.48,.59);
+ vec3 ambient=indoor==1?vec3(.54,.52,.51):vec3(.41,.48,.56);
  vec3 lit=c*(ambient+vec3(1.,.93,.81)*diffuse*sh*1.05)+spec*vec3(1.,.96,.86);
+ if(indoor==1){
+   // A repeating overhead area-light approximation, with warm floor reflections.
+   float z=2.-round((2.-world.z)/5.)*5.;
+   vec3 lamp=vec3(0.,5.3,z)-world;
+   vec3 ld=normalize(lamp);
+   float attenuation=1./(1.+dot(lamp,lamp)*.045);
+   float nd=max(dot(n,ld),0.);
+   float reflected=pow(max(dot(n,normalize(ld+v)),0.),mix(96.,10.,roughness));
+   lit+=c*vec3(1.,.86,.70)*nd*attenuation*.58+reflected*attenuation*(1.-roughness)*vec3(.43,.38,.31);
+ }
  // Atmospheric depth separates distant geometry in outdoor scenes.
  float fog=indoor==1?0.:1.-exp(-length(eye-world)*.004);
  lit=mix(lit,vec3(.34,.50,.62),fog);
@@ -103,6 +120,13 @@ void main(){
  vec3 top=indoor==1?vec3(.05,.09,.14):vec3(.19,.43,.67);
  float t=clamp(uv.y,0.,1.);
  vec3 c=mix(bottom,top,pow(t,.85));
+ if(indoor==0){
+   vec2 p=uv*vec2(12.,6.);
+   float wisps=sin(p.x*1.6+sin(p.y*2.0))*sin(p.y*2.3+p.x*.4);
+   float detail=sin(p.x*4.7+p.y*3.1)*.16+sin(p.x*2.8-p.y*5.3)*.11;
+   float cloud=smoothstep(.48,.89,wisps+detail)*smoothstep(.27,.62,t);
+   c=mix(c,vec3(.93,.94,.92),cloud*.65);
+ }
  frag=vec4(c,1.);
 }
 """
@@ -194,7 +218,8 @@ class Renderer:
             self.ctx.enable(self.gl.DEPTH_TEST);self.ctx.depth_func="<"
             self.shadow_fbo.clear(depth=1.)
             self._matrix(self.depth_program,"light_matrix",light_matrix)
-            for _,_,_,vao in all_items:vao.render(self.gl.TRIANGLES)
+            for m,_,_,vao in all_items:
+                if m.pattern not in (8,9):vao.render(self.gl.TRIANGLES)
             targets=self._target(w,h);fbo=targets[0];draw=targets[3] if len(targets)>3 else fbo
             draw.use();self.ctx.viewport=(0,0,w,h);draw.clear(.08,.13,.18,1.,depth=1.)
             self.ctx.disable(self.gl.DEPTH_TEST)
