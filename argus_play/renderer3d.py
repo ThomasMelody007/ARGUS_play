@@ -115,17 +115,25 @@ void main(){
 SKY_FRAGMENT="""
 #version 330
 in vec2 uv;uniform int indoor;out vec4 frag;
+float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+float noise2(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);
+}
+float fbm(vec2 p){
+ float s=0.,a=.5;
+ for(int i=0;i<5;i++){s+=a*noise2(p);p=p*2.02+vec2(9.,3.);a*=.5;}
+ return s;
+}
 void main(){
  vec3 bottom=indoor==1?vec3(.16,.22,.27):vec3(.72,.84,.88);
  vec3 top=indoor==1?vec3(.05,.09,.14):vec3(.19,.43,.67);
  float t=clamp(uv.y,0.,1.);
  vec3 c=mix(bottom,top,pow(t,.85));
  if(indoor==0){
-   vec2 p=uv*vec2(12.,6.);
-   float wisps=sin(p.x*1.6+sin(p.y*2.0))*sin(p.y*2.3+p.x*.4);
-   float detail=sin(p.x*4.7+p.y*3.1)*.16+sin(p.x*2.8-p.y*5.3)*.11;
-   float cloud=smoothstep(.48,.89,wisps+detail)*smoothstep(.27,.62,t);
-   c=mix(c,vec3(.93,.94,.92),cloud*.65);
+   vec2 p=uv*vec2(8.,4.);
+   float cloud=smoothstep(.48,.70,fbm(p+vec2(4.,2.)))*smoothstep(.32,.65,t);
+   c=mix(c,vec3(.91,.94,.95),cloud*.78);
  }
  frag=vec4(c,1.);
 }

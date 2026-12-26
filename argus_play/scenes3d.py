@@ -143,15 +143,50 @@ def bowl_scene():
     b.cube((0,-.08,1.45),(8,.15,3.0),WOOD)
     return Scene("bowling",w,l,True,(0,1.55,3.8),(0,.34,-10),47,b.batches(),.95,.105)
 
+def turf_patch(b,x,z,rx,rz,material,height=.018,seed=0):
+    rows=[];n=48
+    def p(i):
+        a=2*pi*i/n
+        irregular=1+.08*sin(a*3+seed)+.035*cos(a*5-seed)
+        return (x+rx*cos(a)*irregular,height,z+rz*sin(a)*irregular,0,1,0)
+    for i in range(n):rows.extend(((x,height,z,0,1,0),p(i),p(i+1)))
+    b.parts.setdefault(material,[]).append(np.asarray(rows,dtype="f4"))
+
 def golf_scene():
     b=Builder();w,l=24.,48.;outdoor(b,w,l)
-    floor(b,w,l,GRASS)
-    b.cyl((0,.006,-l*.85),(12,.025,13),mat(87,144,65,1))
-    for x,z,sx,sz in ((-8,-32,6,8),(8,-39,7,5),(-6,-16,4,5)):
-        b.cyl((x,.005,z),(sx,.02,sz),mat(211,190,141,3))
-    b.cube((0,.01,-.6),(3,.025,2.2),mat(71,133,53,1))
-    for x in (-.9,.9):b.cube((x,.06,-.3),(.24,.12,.24),BLUE)
+    floor(b,w+5,l,DEEP_GRASS)
+    # Mown fairway curves and narrows naturally towards the green.
+    rows=[]
+    def edges(i):
+        t=i/48
+        z=-l*t
+        mid=1.8*sin(t*pi*1.45)
+        half=5.5+5.0*sin(t*pi)+1.8*t
+        return (mid-half,.012,z,0,1,0),(mid+half,.012,z,0,1,0)
+    for i in range(48):
+        a,c=edges(i);d,e=edges(i+1)
+        rows.extend((a,c,e,a,e,d))
+    b.parts.setdefault(GRASS,[]).append(np.asarray(rows,dtype="f4"))
+    turf_patch(b,0,-l*.85,7.4,6.0,mat(83,142,64,1),.021,1)
+    for i,(x,z,sx,sz) in enumerate(((-8,-32,3.3,4.1),(8,-39,3.8,3.1),(-6,-16,2.2,2.9))):
+        turf_patch(b,x,z,sx*1.14,sz*1.12,mat(125,127,76,1),.022,i)
+        turf_patch(b,x,z,sx,sz,mat(211,190,141,3),.025,i)
+    for side in (-1,1):
+        for i in range(4):b.ball((side*(w*.60+2+i%2),-.65,-8-i*12),(7,2.2,10),DEEP_GRASS)
+    b.cube((0,.03,-.6),(3,.035,2.2),mat(71,133,53,1))
+    for x in (-.9,.9):b.cube((x,.09,-.3),(.24,.12,.24),BLUE)
     return Scene("golf",w,l,False,(0,2.7,5.5),(0,1,-23),49,b.batches(),.85,.07)
+
+def fence(b,w,z,height=2.8):
+    for i in range(9):
+        x=-w/2+w*i/8
+        b.line((x,0,z),(x,height,z),.045,FENCE)
+    for j in range(13):
+        y=.12+j*(height-.12)/12
+        b.line((-w/2,y,z),(w/2,y,z),.010,FENCE)
+    for i in range(int(w*5)+1):
+        x=-w/2+i*.20
+        b.line((x,.12,z),(x,height,z),.008,FENCE)
 
 def court_scene(sport):
     b=Builder()
@@ -168,7 +203,9 @@ def court_scene(sport):
     w,l=(9.5,18.) if sport=="tennis" else (7.,14.)
     indoor=sport=="badminton"
     if indoor:hall(b,w,l)
-    else:outdoor(b,w,l)
+    else:
+        outdoor(b,w,l)
+        fence(b,w+3,-l-1.6,3.0)
     floor(b,w+2,l+3,mat(50,108,91,3))
     floor(b,w,l,mat(42,88,123,3) if sport=="tennis" else mat(38,118,91,3),-.075)
     for x in (-w/2+.10,w/2-.10,-w*.38,w*.38):stripe(b,x,-l/2,.065,l)
