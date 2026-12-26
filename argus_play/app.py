@@ -54,6 +54,7 @@ def main(max_frames=None):
     editing=None;draft=""
     recent=read_history()
     running=True
+    camera_style="player"
 
     def say(value,x,y,size=20,color=WHITE):
         window.blit(fonts[size].render(str(value),True,color),(x,y))
@@ -241,6 +242,7 @@ def main(max_frames=None):
                         match=None;paused=False;page="games";cup=None;demo=None
                         for m in motions: m.reset()
                         for model in (*recognizers,*smart,probe,probe_ai):model.reset()
+                    elif event.key==pg.K_v and match:camera_style="broadcast" if camera_style=="player" else "player"
                     elif event.key==pg.K_F11: set_setting("fullscreen",not settings["fullscreen"])
                     elif event.key==pg.K_c: toggle_camera()
                     elif event.key==pg.K_p and match:
@@ -487,7 +489,8 @@ def main(max_frames=None):
                 for i in range(slots):
                     player=i if slots==2 else match.turn
                     rect=(30+i*575,188,560 if slots==2 else 1140,468)
-                    graphics.draw(window,rect,game,match.target(player),aim[i],match.shots.get(player),match.clock)
+                    visual=match.visual_shot(player)
+                    graphics.draw(window,rect,game,visual.target if visual else match.target(player),aim[i],visual,match.clock,camera_style)
                     if slots==2:say(f"Player {i+1}",rect[0]+12,rect[1]+12,20)
                     if camera:
                         learned=settings["action_ai"] and len(library.examples(profile_key(game,hand_for(player),player)))>=MIN_EXAMPLES
@@ -520,11 +523,11 @@ def main(max_frames=None):
                     else: button("Play again",(980,705,190,42),start,True)
                 else:
                     say(match.last_result or SPORTS[game].gesture,30,737,16,MUTED)
-                    say("P pause  |  K calibrate  |  Space shoot",650,737,16,MUTED)
+                    say("V view  |  P pause  |  K calibrate  |  Space shoot",650,737,16,MUTED)
                 if camera and packet and preview_small is not None and settings["game_preview"]:
                     window.blit(preview_small,(1000,200))
                     say(f"Tracking {len(visible)}/{slots} | {packet.fps:.0f} FPS",995,324,16,MUTED)
-                say(graphics.label,950,85,16,MUTED)
+                say(graphics.label+" · "+camera_style.title(),800,85,16,MUTED)
             pg.display.flip()
     finally:
         if camera: camera.close()

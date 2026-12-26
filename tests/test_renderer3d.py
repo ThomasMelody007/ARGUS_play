@@ -19,3 +19,9 @@ class RendererTests(unittest.TestCase):
             self.assertNotEqual(r.render("bowling",.5,.5,shot,320,180),r.render("bowling",.5,.5,None,320,180))
             self.assertEqual(len(r.render("tennis",.5,.5,None,280,300)),280*300*3)
         finally:r.close()
+    def test_broadcast_and_player_views_differ(self):
+        try:r=Renderer("fast")
+        except Exception as exc:self.skipTest("OpenGL context unavailable: "+str(exc))
+        try:
+            self.assertNotEqual(r.render("golf",.5,.5,None,320,180),r.render("golf",.5,.5,None,320,180,"broadcast"))
+        finally:r.close()

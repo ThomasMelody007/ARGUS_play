@@ -19,6 +19,7 @@ class Session:
     streaks: list = field(init=False)
     best_streaks: list = field(init=False)
     last_shots: dict = field(default_factory=dict,init=False)
+    recent_visuals: dict = field(default_factory=dict,init=False)
     difficulty: str = "normal"
 
     def __post_init__(self):
@@ -49,6 +50,12 @@ class Session:
     def target(self, player):
         return target_for(self.sport,self.attempts[player],player)
 
+    def visual_shot(self,player):
+        if player in self.shots:return self.shots[player]
+        previous=self.recent_visuals.get(player)
+        if previous and (self.finished or self.elapsed<=previous[1]):return previous[0]
+        return None
+
     def launch(self, player, aim, power, timing=None):
         if self.finished or player in self.shots or not 0<=player<len(self.scores):
             return False
@@ -57,6 +64,7 @@ class Session:
         if self.mode=="challenge" and self.time_left<=0:return False
         if self.mode not in ("practice","challenge") and self.attempts[player]>=self.rounds:
             return False
+        self.recent_visuals.pop(player,None)
         self.shots[player]=Shot(self.sport,aim,power,self.target(player),
                                 timing_quality(self.sport,self.clock) if timing is None else timing)
         return True
@@ -76,6 +84,7 @@ class Session:
                 self.attempts[player]+=1
                 self.last_shots[player]=(points,bonus,shot.aim,shot.power,shot.timing)
                 self.last_result=f"Player {player+1}: +{points}"+(f" +{bonus} streak bonus" if bonus else "")
+                self.recent_visuals[player]=(shot,self.elapsed+.82)
                 del self.shots[player]
                 if self.mode!="split":
                     self.turn=(self.turn+1)%len(self.scores)

@@ -194,18 +194,18 @@ class Renderer:
             else:self.targets[key]=(fbo,tex,depth)
         return self.targets[key]
 
-    def render(self,sport,target,aim,shot,width,height):
+    def render(self,sport,target,aim,shot,width,height,style="player"):
         # Pygame/SDL may own a different context; activate ours for each frame.
         with self.ctx:
-            return self._render(sport,target,aim,shot,width,height)
+            return self._render(sport,target,aim,shot,width,height,style)
 
-    def _render(self,sport,target,aim,shot,width,height):
+    def _render(self,sport,target,aim,shot,width,height,style):
         w,h=max(32,int(width)),max(32,int(height))
         scene=build_scene(sport)
         static=self._static(scene);dynamic=self._upload(dynamic_geometry(scene,target,aim,shot))
         try:
             all_items=static+dynamic
-            eye,focus=camera_pose(scene,shot)
+            eye,focus=camera_pose(scene,shot,style)
             # Expand vertical FOV on narrow split screens to keep the full court in view.
             fov=scene.fov if w/h>=1.65 else min(68,scene.fov+13)
             vp=perspective(fov,w/h)@look_at(eye,focus)

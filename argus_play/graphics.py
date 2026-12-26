@@ -27,7 +27,7 @@ class Graphics:
     def set_quality(self,quality):
         self.close();self.quality=quality;self.attempted=False;self.error=""
 
-    def draw(self,screen,rect,sport,target,aim,shot=None,clock=0.):
+    def draw(self,screen,rect,sport,target,aim,shot=None,clock=0.,style="player"):
         self.ensure()
         if self.renderer:
             try:
@@ -36,10 +36,10 @@ class Graphics:
                 # Menu thumbnails and live views have separate cached frame keys.
                 rw,rh=max(32,int(w*scale)),max(32,int(h*scale))
                 # Quantized idle aim avoids redundant GPU readback for stationary controls.
-                key=(sport,rw,rh,round(target,3),round(aim,2),None if shot is None else (round(shot.fraction,3),round(shot.aim,3),round(shot.power,3)))
+                key=(sport,rw,rh,style,round(target,3),round(aim,2),None if shot is None else (round(shot.fraction,3),round(shot.aim,3),round(shot.power,3)))
                 frame=self.cache.get(key)
                 if frame is None:
-                    raw=self.renderer.render(sport,target,aim,shot,rw,rh)
+                    raw=self.renderer.render(sport,target,aim,shot,rw,rh,style)
                     frame=self.pg.image.frombytes(raw,(rw,rh),"RGB",True)
                     if (rw,rh)!=(w,h):frame=self.pg.transform.smoothscale(frame,(w,h))
                     self.cache[key]=frame

@@ -39,8 +39,13 @@ def ball_position(scene,aim,shot=None):
     if scene.sport in ("archery","darts"):y+=delta*.6*t;finish+=.14
     return world_x(scene,x),max(size/2,y),-.18+(finish+.18)*t
 
-def camera_pose(scene,shot):
+def camera_pose(scene,shot,style="player"):
     eye=np.array(scene.eye,dtype=float);focus=np.array(scene.focus,dtype=float)
+    if style=="broadcast":
+        eye[0]+=max(2.,scene.width*.41)
+        eye[1]+=max(1.5,scene.length*.13)
+        eye[2]-=scene.length*.13
+        return tuple(eye),tuple(focus)
     if shot is not None and scene.sport=="bowling":
         t=clamp(shot.fraction)
         ease=t*t*(3-2*t)

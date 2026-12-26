@@ -32,3 +32,13 @@ class SessionTests(unittest.TestCase):
             self.assertTrue(s.launch(0,.5,.5))
             s.update(2)
         self.assertFalse(s.finished)
+    def test_last_shot_visual_hold_does_not_block_play(self):
+        s=Session("bowling","practice")
+        self.assertTrue(s.launch(0,.5,1));shot=s.shots[0]
+        s.update(2.)
+        self.assertIs(s.visual_shot(0),shot)
+        self.assertTrue(s.launch(0,.4,.7))
+        self.assertIs(s.visual_shot(0),s.shots[0])
+        s.update(2.)
+        s.update(1.)
+        self.assertIsNone(s.visual_shot(0))
